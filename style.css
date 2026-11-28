@@ -21161,3 +21161,17 @@ body.results-page.light .cards-list .cc3-card .cc3-demand-sentence,
 body.results-page.light .cards-list .cc3-card .cc3-demand-desc {
     color: #1f1a12;
 }
+
+/* ── Carte demande : les bulles des colis suivants doivent avoir EXACTEMENT
+   le meme padding vertical que la premiere (le reset .cards-list .cc3-card *
+   annulait leur padding et les rendait plus serrees). ── */
+.cards-list .cc3-card .cc3-accordion-body .water-lens {
+    padding: 10px 15px 11px !important;
+    min-height: 0;
+}
+
+.cards-list .cc3-card .cc3-accordion-body .water-lens__content {
+    transform: none;
+    filter: none;
+    width: 100%;
+}
