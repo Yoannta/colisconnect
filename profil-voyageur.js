@@ -244,7 +244,10 @@
       if (composant && typeof composant.demand === "function") {
         const cartes = demandes.map((d) => {
           try {
-            return composant.demand(d, { currency: d.currency || "XOF", userId: id });
+            // userId = l'utilisateur CONNECTE (et non le proprietaire du profil) :
+            // sinon toutes les demandes s'afficheraient comme « ma demande ».
+            const moi = (window.CCCommon && window.CCCommon.state && window.CCCommon.state.user && window.CCCommon.state.user.id) || null;
+            return composant.demand(d, { currency: d.currency || "XOF", userId: moi });
           } catch (e) { return ""; }
         }).join("");
         html += '<div class="profil-demandes cc-card-grid cc-card-grid--inner cards-list cards-list--cc3">' + cartes + "</div>";
