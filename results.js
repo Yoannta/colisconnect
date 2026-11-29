@@ -1230,9 +1230,25 @@
     }
 
     // ─────────────────────────────────────────────────────────────
-    // Trajet phare — le corridor contacté est mémorisé pour le rôle choisi
-    // Réutilise le système de statut existant (PATCH /users/me/profile) :
-    // aucun second système de statut n'est créé.
+    // TRAJETS PHARES — à lire avant de modifier cette partie
+    //
+    // Le corridor d'une demande contactée est enregistré dans la table
+    // `route_preferences` pour le rôle choisi. Cette table alimente les
+    // notifications : quand un voyageur publie une offre sur un corridor, les
+    // clients qui ont ce trajet phare reçoivent une alerte (et inversement pour
+    // les demandes). Un seul corridor par (utilisateur, rôle) : jamais de doublon.
+    //
+    // RÈGLES À NE PAS CASSER
+    //  * Pas de filtre de budget : les clients donnent un prix global, pas un
+    //    prix au kilo (décision de Yoyo, 29/11/2026). Le rapprochement se fait
+    //    sur le corridor uniquement.
+    //  * Le changement de statut passe OBLIGATOIREMENT par /users/me/profile
+    //    (hiérarchie client < traveler < cargo, garde de non-régression côté
+    //    adaptateur). Ne pas écrire profiles.profile_type directement : cela
+    //    créerait un second système de statut.
+    //  * Un échec de mise à jour du statut ne doit JAMAIS bloquer le contact.
+    //  * Les erreurs d'enregistrement du trajet sont volontairement silencieuses
+    //    (console.warn) : le contact reste prioritaire.
     // ─────────────────────────────────────────────────────────────
     async function codePays(libelle) {
         const brut = String(libelle || "").trim();
