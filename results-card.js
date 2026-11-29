@@ -261,6 +261,23 @@
         const priceValue = priceRaw === null || priceRaw === undefined || priceRaw === "" || !Number.isFinite(priceNumber)
             ? null : priceNumber;
         const converted = priceValue === null ? null : money(priceValue, baseCurrency, displayCurrency);
+        // ── PROMO (remise acceptée par le transporteur) ──────────────
+        // Le prix initial n'est JAMAIS écrasé : on affiche l'ancien barré et le nouveau à côté.
+        // Voir PLAN_RELANCE_EXPIRATION.md — une seule remise par offre (offer_promotions).
+        const promoRaw = offer.pricePromoPerKg ?? offer.price_promo_per_kg;
+        const promoNumber = Number(promoRaw);
+        const promoValue = promoRaw === null || promoRaw === undefined || promoRaw === ""
+            || !Number.isFinite(promoNumber) ? null : promoNumber;
+        const promoConverted = promoValue === null ? null : money(promoValue, baseCurrency, displayCurrency);
+        const joursAvantDepart = (() => {
+            const brut = offer.departureDate || offer.departure_date;
+            if (!brut) return null;
+            const d = new Date(String(brut).slice(0, 10) + "T00:00:00");
+            if (Number.isNaN(d.getTime())) return null;
+            const auj = new Date();
+            auj.setHours(0, 0, 0, 0);
+            return Math.round((d - auj) / 86400000);
+        })();
         const unit = priceUnit(offer);
         const cargoCapacityRaw = offer.cargoCapacity ?? offer.cargo_capacity;
         const availableRaw = offer.availableKg ?? offer.available_kg ?? cargoCapacityRaw;
@@ -304,7 +321,18 @@
             : "";
 
         let priceHtml;
-        if (converted) {
+        if (promoConverted && converted) {
+            // Promo : ancien prix barré + nouveau prix + badge J-x
+            const badgeJours = (joursAvantDepart !== null && joursAvantDepart >= 0 && joursAvantDepart <= 9)
+                ? `<span class="cc-day-badge">J-${joursAvantDepart}</span>` : "";
+            priceHtml = metaCell(`Prix / ${unit}`,
+                `<span class="cc-price-old cc-mono" style="text-decoration:line-through;opacity:.6">${escape(converted.text)}</span>
+                 <span class="cc-price cc-mono cc-price-promo">${escape(promoConverted.text)}</span>
+                 <span class="cc-inclusive">promo -30 %</span>
+                 ${badgeJours}
+                 ${converted.missingRate || promoConverted.missingRate ? `<span class="cc-warn-badge">Taux indisponible</span>` : ""}`,
+                "cc-meta-cell--price");
+        } else if (converted) {
             priceHtml = metaCell(`Prix / ${unit}`,
                 `<span class="cc-price cc-mono">${escape(converted.text)}</span>
                  <span class="cc-inclusive">all inclusive</span>
