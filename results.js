@@ -1229,13 +1229,120 @@
         window.location.href = target;
     }
 
-    function startDemandContact(requestId) {
+    // ─────────────────────────────────────────────────────────────
+    // Trajet phare — le corridor contacté est mémorisé pour le rôle choisi
+    // Réutilise le système de statut existant (PATCH /users/me/profile) :
+    // aucun second système de statut n'est créé.
+    // ─────────────────────────────────────────────────────────────
+    async function codePays(libelle) {
+        const brut = String(libelle || "").trim();
+        if (!brut) return null;
+        if (/^[A-Za-z]{2}$/.test(brut)) return brut.toUpperCase();
+        try {
+            const { data } = await window.ccSupabase.rpc("cc_pays", { libelle: brut });
+            return (typeof data === "string" && data.length === 2) ? data.toUpperCase() : null;
+        } catch (error) {
+            console.warn("cc_pays indisponible :", error);
+            return null;
+        }
+    }
+
+    async function enregistrerTrajetPhare(demand, role) {
+        try {
+            if (!window.ccSupabase || !demand || !role) return;
+            const userId = currentUserId();
+            if (!userId) return;
+            const [origine, destination] = await Promise.all([
+                codePays(demand.origin),
+                codePays(demand.destination)
+            ]);
+            if (!origine || !destination || origine === destination) return;
+            const { error } = await window.ccSupabase.from("route_preferences").upsert({
+                user_id: userId,
+                role: role,
+                origin_country_code: origine,
+                destination_country_code: destination,
+                origin_city: demand.origin_city || null,
+                destination_city: demand.destination_city || null,
+                source: "contact"
+            }, { onConflict: "user_id,role,origin_country_code,destination_country_code" });
+            if (error) console.warn("Trajet phare non enregistré :", error.message);
+        } catch (error) {
+            console.warn("Trajet phare : erreur ignorée", error);
+        }
+    }
+
+    function demanderRoleContact() {
+        return new Promise((resolve) => {
+            const voile = document.createElement("div");
+            voile.setAttribute("role", "dialog");
+            voile.setAttribute("aria-modal", "true");
+            voile.setAttribute("aria-label", "Sous quel statut voulez-vous contacter ce client ?");
+            voile.style.cssText = "position:fixed;inset:0;background:rgba(6,10,16,.72);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;";
+            const carte = document.createElement("div");
+            carte.style.cssText = "background:var(--cc-surface,#111a26);color:var(--cc-text,#eaf2fb);border-radius:16px;padding:22px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5);";
+            carte.innerHTML = [
+                '<h2 style="margin:0 0 8px;font-size:1.05rem;">Vous contactez ce client</h2>',
+                '<p style="margin:0 0 16px;line-height:1.45;opacity:.85;font-size:.95rem;">',
+                "Sous quel statut voulez-vous le contacter ? Votre statut sera mis à jour une seule fois, avec le système habituel.",
+                "</p>",
+                '<div style="display:flex;flex-direction:column;gap:10px;">',
+                '<button type="button" class="cc-btn cc-btn-primary" data-role="voyageur">En tant que voyageur</button>',
+                '<button type="button" class="cc-btn cc-btn-primary" data-role="cargo">En tant que cargo</button>',
+                '<button type="button" class="cc-btn" data-role="client">En tant que client</button>',
+                '<button type="button" class="cc-btn" data-role="">Annuler</button>',
+                "</div>"
+            ].join("");
+            const fermer = (valeur) => {
+                document.removeEventListener("keydown", surEchap);
+                voile.remove();
+                resolve(valeur);
+            };
+            const surEchap = (e) => { if (e.key === "Escape") fermer(""); };
+            carte.addEventListener("click", (e) => {
+                const bouton = e.target.closest("button[data-role]");
+                if (!bouton) return;
+                fermer(bouton.getAttribute("data-role") || "");
+            });
+            voile.addEventListener("click", (e) => { if (e.target === voile) fermer(""); });
+            document.addEventListener("keydown", surEchap);
+            voile.appendChild(carte);
+            document.body.appendChild(voile);
+            carte.querySelector("button[data-role]")?.focus();
+        });
+    }
+
+    async function startDemandContact(requestId) {
         const id = String(requestId || "").trim();
         if (!id) return;
         const demand = state.demands.find((item) => String(item.id) === id);
         if (demand && currentUserId() && String(demand.user_id) === String(currentUserId())) return;
         const target = `chat.html?requestId=${encodeURIComponent(id)}`;
         if (!CC.requireAuth(target)) return;
+
+        const typeActuel = String(CC.state?.user?.profile_type || "").toLowerCase();
+        if (typeActuel && typeActuel !== "client") {
+            await enregistrerTrajetPhare(demand, typeActuel === "cargo" ? "cargo" : "voyageur");
+            window.location.href = target;
+            return;
+        }
+
+        const choix = await demanderRoleContact();
+        if (!choix) return;
+
+        if (choix !== "client") {
+            try {
+                const reponse = await CC.api("/users/me/profile", {
+                    method: "PATCH",
+                    body: { profileType: choix }
+                });
+                if (reponse?.success && CC.state?.user) CC.state.user.profile_type = choix;
+            } catch (error) {
+                // Le contact ne doit jamais être bloqué par un échec de statut.
+                console.warn("Statut non mis à jour :", error);
+            }
+        }
+        await enregistrerTrajetPhare(demand, choix);
         window.location.href = target;
     }
 
