@@ -145,15 +145,18 @@
             const h = Math.round((d - Date.now()) / 3600000);
             return h > 0 ? h : null;
         })();
-        const htmlPrix = promoDisplay
-            ? `<span class="cc3-price-old" style="text-decoration:line-through;opacity:.55;font-size:.86em">${window.CCCommon.escapeHtml(priceDisplay)}</span>
-               <span class="cc3-price" style="color:#E8A317">${window.CCCommon.escapeHtml(promoDisplay)}</span>
-               <span style="display:inline-flex;gap:6px;align-items:center;margin-left:8px;font-size:.82em;font-weight:700">
-                 <span style="background:#E8A317;color:#0d1420;border-radius:6px;padding:1px 6px">-${promoPourcent} %</span>
-                 ${heuresRestantes !== null ? `<span style="border:1px solid rgba(232,163,23,.55);color:#E8A317;border-radius:6px;padding:1px 6px">-${heuresRestantes} h</span>` : ""}
-               </span>`
-            : `<span class="cc3-price">${window.CCCommon.escapeHtml(priceDisplay)}</span>
+        const htmlPrix = `<span class="cc3-price">${window.CCCommon.escapeHtml(priceDisplay)}</span>
                <span class="cc3-inclusive">all inclusive</span>`;
+        // Bandeau promo : posé SOUS la cellule prix, hors de la « loupe » de la carte,
+        // sinon le texte est noyé par l'effet et illisible (mesure du 30/11).
+        const bandeauPromo = promoDisplay
+            ? `<div class="cc3-promo-band" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid rgba(232,163,23,.28);background:rgba(232,163,23,.06)">
+                 <span style="text-decoration:line-through;opacity:.55;font-size:.9em">${window.CCCommon.escapeHtml(priceDisplay)}</span>
+                 <span style="color:#E8A317;font-weight:800;font-size:1.12em">${window.CCCommon.escapeHtml(promoDisplay)}</span>
+                 <span style="background:#E8A317;color:#0d1420;border-radius:6px;padding:2px 8px;font-weight:800;font-size:.82em">-${promoPourcent} %</span>
+                 ${heuresRestantes !== null ? `<span style="border:1px solid rgba(232,163,23,.55);color:#E8A317;border-radius:6px;padding:2px 8px;font-weight:700;font-size:.82em">-${heuresRestantes} h</span>` : ""}
+               </div>`
+            : "";
         const offerMode = String(offer.mode || "").trim();
         // Offre cargo vendue au CBM : le libelle ne doit pas annoncer « / kg ».
         const priceUnitRaw = String(offer.price_unit || offer.priceUnit || "kg").toLowerCase();
@@ -330,6 +333,7 @@
           </div>
         </div>
       </div>
+      ${bandeauPromo}
     </section>
 
     ${hasSpecialZone ? `
