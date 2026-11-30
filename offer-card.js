@@ -146,10 +146,12 @@
             return h > 0 ? h : null;
         })();
         const htmlPrix = promoDisplay
-            ? `<span class="cc3-price-old" style="text-decoration:line-through;opacity:.6">${window.CCCommon.escapeHtml(priceDisplay)}</span>
+            ? `<span class="cc3-price-old" style="text-decoration:line-through;opacity:.55;font-size:.86em">${window.CCCommon.escapeHtml(priceDisplay)}</span>
                <span class="cc3-price" style="color:#E8A317">${window.CCCommon.escapeHtml(promoDisplay)}</span>
-               <span class="cc3-inclusive">-${promoPourcent} %</span>
-               ${heuresRestantes !== null ? `<span class="cc3-inclusive">-${heuresRestantes} h</span>` : ""}`
+               <span style="display:inline-flex;gap:6px;align-items:center;margin-left:8px;font-size:.82em;font-weight:700">
+                 <span style="background:#E8A317;color:#0d1420;border-radius:6px;padding:1px 6px">-${promoPourcent} %</span>
+                 ${heuresRestantes !== null ? `<span style="border:1px solid rgba(232,163,23,.55);color:#E8A317;border-radius:6px;padding:1px 6px">-${heuresRestantes} h</span>` : ""}
+               </span>`
             : `<span class="cc3-price">${window.CCCommon.escapeHtml(priceDisplay)}</span>
                <span class="cc3-inclusive">all inclusive</span>`;
         const offerMode = String(offer.mode || "").trim();
