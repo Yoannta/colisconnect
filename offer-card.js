@@ -126,6 +126,32 @@
         const availableKg = offer.availableKg || offer.available_kg || 0;
 
         const priceDisplay = window.CCCommon.formatAmount(convertedPrice, userCur);
+        // ── PROMO (remise -30 % acceptée après la relance J-5) ─────────────
+        // Le prix d'origine n'est JAMAIS écrasé : on l'affiche barré et le nouveau à côté,
+        // avec le pourcentage et un compteur d'heures avant le départ (style marketplace).
+        const promoRaw = offer.price_promo_per_kg ?? offer.pricePromoPerKg;
+        const promoNum = Number(promoRaw);
+        const promoValide = promoRaw !== null && promoRaw !== undefined && promoRaw !== ""
+            && Number.isFinite(promoNum) && promoNum > 0;
+        const promoDisplay = promoValide
+            ? window.CCCommon.formatAmount(window.CCCommon.convertCurrency(promoNum, baseCur, userCur), userCur)
+            : null;
+        const promoPourcent = Number(offer.promo_percent || offer.promoPercent) || 30;
+        const heuresRestantes = (() => {
+            const brut = offer.departureDate || offer.departure_date;
+            if (!brut) return null;
+            const d = new Date(String(brut).slice(0, 10) + "T00:00:00");
+            if (isNaN(d.getTime())) return null;
+            const h = Math.round((d - Date.now()) / 3600000);
+            return h > 0 ? h : null;
+        })();
+        const htmlPrix = promoDisplay
+            ? `<span class="cc3-price-old" style="text-decoration:line-through;opacity:.6">${window.CCCommon.escapeHtml(priceDisplay)}</span>
+               <span class="cc3-price" style="color:#E8A317">${window.CCCommon.escapeHtml(promoDisplay)}</span>
+               <span class="cc3-inclusive">-${promoPourcent} %</span>
+               ${heuresRestantes !== null ? `<span class="cc3-inclusive">-${heuresRestantes} h</span>` : ""}`
+            : `<span class="cc3-price">${window.CCCommon.escapeHtml(priceDisplay)}</span>
+               <span class="cc3-inclusive">all inclusive</span>`;
         const offerMode = String(offer.mode || "").trim();
         // Offre cargo vendue au CBM : le libelle ne doit pas annoncer « / kg ».
         const priceUnitRaw = String(offer.price_unit || offer.priceUnit || "kg").toLowerCase();
@@ -291,15 +317,13 @@
       <div class="cc3-detail cc3-detail-price">
         <div class="cc3-price-source" aria-hidden="true">
           <span class="cc3-d-label">Prix / ${priceUnitLabel}</span>
-          <span class="cc3-price">${window.CCCommon.escapeHtml(priceDisplay)}</span>
-          <span class="cc3-inclusive">all inclusive</span>
+          ${htmlPrix}
         </div>
         <div class="water-lens" aria-label="${priceAriaLabel}: ${window.CCCommon.escapeHtml(priceDisplay)} all inclusive">
           <div class="water-lens__content">
             <div class="cc3-detail-txt">
               <span class="cc3-d-label">Prix / ${priceUnitLabel}</span>
-              <span class="cc3-price">${window.CCCommon.escapeHtml(priceDisplay)}</span>
-              <span class="cc3-inclusive">all inclusive</span>
+              ${htmlPrix}
             </div>
           </div>
         </div>
