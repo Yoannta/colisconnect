@@ -247,7 +247,22 @@
             // userId = l'utilisateur CONNECTE (et non le proprietaire du profil) :
             // sinon toutes les demandes s'afficheraient comme « ma demande ».
             const moi = (window.CCCommon && window.CCCommon.state && window.CCCommon.state.user && window.CCCommon.state.user.id) || null;
-            return composant.demand(d, { currency: d.currency || "XOF", userId: moi });
+            // Meme devise d'affichage que la recherche (celle du visiteur).
+            const devise = (window.CCCommon && window.CCCommon.state && window.CCCommon.state.userCurrency) || d.currency || "EUR";
+            // La demande vient d'un `select *` : elle n'a pas le bloc `owner` que
+            // l'API de la recherche joint. Sans lui, la carte afficherait
+            // « Demandeur » sans photo. On le reconstitue avec le profil consulte.
+            const enrichie = Object.assign({}, d, {
+              owner: {
+                full_name: nom,
+                profile_photo: profil.profile_photo || "",
+                is_verified: profil.is_verified === true
+              },
+              ownerName: nom,
+              ownerProfilePhoto: profil.profile_photo || "",
+              ownerIsVerified: profil.is_verified === true
+            });
+            return composant.demand(enrichie, { currency: devise, userId: moi });
           } catch (e) { return ""; }
         }).join("");
         html += '<div class="profil-demandes cc-card-grid cc-card-grid--inner cards-list cards-list--cc3">' + cartes + "</div>";
