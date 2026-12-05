@@ -20,8 +20,12 @@
     "use strict";
 
     var CLE = "cc_promo_pending";
-    var TENTATIVES = 40;      // 40 x 500 ms = 20 s d'attente de la session
-    var INTERVALLE = 500;
+    // Attente de la session. Le lien ouvre dashboard.html, ou l'on se connecte dans une
+    // FENETRE (le formulaire ne recharge pas la page) : l'ancien plafond de 20 s expirait
+    // pendant la saisie du mot de passe, et la fenetre de remise ne s'ouvrait jamais.
+    // 30 min d'attente, un controle par seconde : cout negligeable, plus de faux abandon.
+    var TENTATIVES = 1800;    // 1800 x 1 s = 30 min d'attente de la session
+    var INTERVALLE = 1000;
     var idDepuisUrl = null;
 
     try {
@@ -48,12 +52,19 @@
         }
     }
 
-    function euros(valeur) {
+    // Les cartes d'offre (offer-card.js) convertissent le prix dans la devise choisie par
+    // l'utilisateur ; la fenetre de remise doit afficher la meme chose, sinon deux montants
+    // differents pour un meme prix. Sans devise, formatAmount renvoyait un montant nu (8 000).
+    function euros(valeur, devise) {
         var n = Number(valeur);
         if (!isFinite(n)) return "—";
         try {
             if (window.CCCommon && typeof window.CCCommon.formatAmount === "function") {
-                return window.CCCommon.formatAmount(n);
+                var base = devise || "EUR";
+                var cible = (window.CCCommon.state && window.CCCommon.state.userCurrency) || base;
+                var montant = (typeof window.CCCommon.convertCurrency === "function")
+                    ? window.CCCommon.convertCurrency(n, base, cible) : n;
+                return window.CCCommon.formatAmount(montant, cible);
             }
         } catch (e) { /* repli */ }
         return n.toLocaleString("fr-FR");
@@ -94,8 +105,8 @@
             "</p>",
             '<div style="background:rgba(232,163,23,.12);border:1px solid rgba(232,163,23,.35);border-radius:12px;padding:14px;margin:0 0 16px;">',
             '<div style="font-size:.85rem;opacity:.75;margin-bottom:6px;">Votre prix</div>',
-            '<div><span style="text-decoration:line-through;opacity:.6;">' + euros(prix) + '</span> ',
-            '<strong style="font-size:1.25rem;color:#E8A317;">' + euros(promo) + '</strong>',
+            '<div><span style="text-decoration:line-through;opacity:.6;">' + euros(prix, offre.base_currency) + '</span> ',
+            '<strong style="font-size:1.25rem;color:#E8A317;">' + euros(promo, offre.base_currency) + '</strong>',
             '<span style="opacity:.75;"> / kg</span> <span class="cc-day-badge">-30 %</span></div>',
             "</div>",
             '<p style="margin:0 0 16px;line-height:1.45;font-size:.93rem;">',
