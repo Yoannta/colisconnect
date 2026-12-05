@@ -2240,6 +2240,35 @@
     //   dashboard.html?editDemande=<id>   (demande de transport)
     // On réutilise le flux existant en déclenchant le bouton « Modifier » de la carte
     // correspondante (les listes se rendent en asynchrone → quelques tentatives).
+    // « Voir mon offre » depuis la modale de publication : dashboard.html?voirOffre=<id>
+    // On fait defiler jusqu'a la carte de l'offre et on la met en evidence.
+    async function openViewFromUrl() {
+        const params = new URLSearchParams(window.location.search);
+        const offerId = params.get("voirOffre");
+        if (!offerId) return;
+        const escapeSel = (value) => (window.CSS && CSS.escape)
+            ? CSS.escape(String(value))
+            : String(value).replace(/["\\]/g, "\\$&");
+        const id = escapeSel(offerId);
+        const selecteurs = [
+            `[data-edit-offer="${id}"]`,
+            `[data-offer-id="${id}"]`,
+            `[data-view-offer="${id}"]`
+        ];
+        for (let essai = 0; essai < 15; essai += 1) {
+            for (const sel of selecteurs) {
+                const cible = document.querySelector(sel);
+                if (!cible) continue;
+                const bloc = cible.closest(".cc3-card, .offer-wrap, tr, .dash-card, .client-item, article, li") || cible;
+                try { bloc.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* ignore */ }
+                bloc.classList.add("cc-offre-mise-en-evidence");
+                setTimeout(() => bloc.classList.remove("cc-offre-mise-en-evidence"), 2600);
+                return;
+            }
+            await new Promise((r) => setTimeout(r, 400));
+        }
+    }
+
     async function openEditFromUrl() {
         const params = new URLSearchParams(window.location.search);
         const offerId = params.get("editOffer");
@@ -2657,6 +2686,8 @@
 
         // Édition demandée depuis results.html (« Modifier mon trajet / ma demande »)
         await openEditFromUrl();
+        // Affichage demandé depuis la modale de publication (« Voir mon offre »)
+        await openViewFromUrl();
     }
 
     // Les panneaux repliables (client et voyageur) sont branches des le chargement de la page :

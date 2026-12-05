@@ -21175,3 +21175,17 @@ body.results-page.light .cards-list .cc3-card .cc3-demand-desc {
     filter: none;
     width: 100%;
 }
+
+/* ── « Voir mon offre » : l'offre publiee est mise en evidence a l'ouverture ── */
+.cc-offre-mise-en-evidence {
+    animation: cc-evidence 2.6s ease-out 1;
+    outline: 2px solid var(--cc-accent-strong, #d99a0e);
+    outline-offset: 3px;
+    border-radius: 18px;
+}
+
+@keyframes cc-evidence {
+    0% { box-shadow: 0 0 0 0 rgba(217, 154, 14, 0.55); }
+    45% { box-shadow: 0 0 0 12px rgba(217, 154, 14, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(217, 154, 14, 0); }
+}

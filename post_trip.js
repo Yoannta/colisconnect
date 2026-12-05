@@ -593,7 +593,11 @@
 
     // Popup de succès du site (remplace l'alerte navigateur "yoannta.github.io says")
     // isEdit = true en mode modification -> on parle d'un enregistrement, pas d'une publication.
-    function showPublishSuccess(destination, count, isEdit) {
+    // Offre qui vient d'etre publiee (pour le bouton « Voir mon offre »).
+    let derniereOffreId = null;
+
+    function showPublishSuccess(destination, count, isEdit, offerId) {
+        derniereOffreId = offerId ? String(offerId) : null;
         const title = document.getElementById("publish-success-title");
         if (title) {
             title.textContent = isEdit ? "Modifications enregistrées" : "Offre publiée avec succès !";
@@ -1047,7 +1051,10 @@
 
         // Popup succès : le bouton de confirmation redirige vers les résultats
         els.publishOkBtn?.addEventListener("click", () => {
-            window.location.href = "results.html";
+            // « Voir mon offre » : on ouvre le tableau de bord sur l'offre publiee.
+            window.location.href = derniereOffreId
+                ? `dashboard.html?voirOffre=${encodeURIComponent(derniereOffreId)}`
+                : "dashboard.html";
         });
         document.getElementById("close-publish-success-btn")?.addEventListener("click", () => {
             closeDialog(els.publishModal);
@@ -1484,7 +1491,7 @@
             });
             clearNotice();
             // Popup de succès du site — titre dynamique (S-17)
-            showPublishSuccess(created?.destination || payload.destination, 1, !!editingOfferId);
+            showPublishSuccess(created?.destination || payload.destination, 1, !!editingOfferId, created?.id || editingOfferId || null);
         } catch (error) {
             if (error?.status === 401) {
                 window.CCCommon.openAuthGate("post_trip.html");

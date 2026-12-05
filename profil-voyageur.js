@@ -129,6 +129,15 @@
           const st = String(d.status || "").toLowerCase();
           return st !== "archived" && st !== "deleted" && st !== "cancelled" && st !== "annule";
         });
+        // Les demandes ne stockent pas le code pays : on le resout ici pour que
+        // les drapeaux s'affichent (meme source que la page de recherche).
+        const getCode = window.CCCommon && window.CCCommon._getCountryCode;
+        if (typeof getCode === "function") {
+          for (const d of demandes) {
+            try { d.originCountryCode = (await getCode(d.origin)) || ""; } catch (e) { /* ignore */ }
+            try { d.destCountryCode = (await getCode(d.destination)) || ""; } catch (e) { /* ignore */ }
+          }
+        }
       } catch (e) { demandes = []; }
     }
 
@@ -299,6 +308,24 @@
     (function poserDrapeaux(racine) {
       const getCode = window.CCCommon && window.CCCommon._getCountryCode;
       if (!racine || typeof getCode !== "function") return;
+      // Cartes cc3 (offres/demandes de la refonte) : pas d'attribut, on lit le pays
+      // affiche a cote du drapeau.
+      racine.querySelectorAll(".cc3-route").forEach(function (route) {
+        const places = route.querySelectorAll(".cc3-place");
+        const drapeaux = route.querySelectorAll(".cc3-flag");
+        places.forEach(function (place, index) {
+          const flag = drapeaux[index];
+          if (!flag || flag.classList.contains("fi")) return;
+          const el = place.querySelector(".cc3-country");
+          const pays = el ? el.textContent.trim() : "";
+          if (!pays) return;
+          getCode(pays).then(function (code) {
+            if (flag.isConnected && /^[A-Za-z]{2}$/.test(String(code || ""))) {
+              flag.classList.add("fi", "fis", "fi-" + String(code).toLowerCase());
+            }
+          }).catch(function () { /* ignore */ });
+        });
+      });
       racine.querySelectorAll(".cc-flag[data-flag-country]").forEach(function (flag) {
         if (flag.classList.contains("fi")) return;
         const pays = flag.getAttribute("data-flag-country");
