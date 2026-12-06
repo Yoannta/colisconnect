@@ -21189,3 +21189,50 @@ body.results-page.light .cards-list .cc3-card .cc3-demand-desc {
     45% { box-shadow: 0 0 0 12px rgba(217, 154, 14, 0); }
     100% { box-shadow: 0 0 0 0 rgba(217, 154, 14, 0); }
 }
+
+/* ── Demande : precision du mode aprés chaque option (« (envoi par kilos) ») ──
+   L'option devient une ligne souple : le texte passe a la ligne si besoin et la
+   precision se cale a droite, en petit et en retrait. */
+body.results-page .cc-mode-btn {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 6px;
+    height: auto;
+    min-height: 38px;
+    padding: 7px 10px;
+    text-align: left;
+}
+
+body.results-page .cc-mode-hint {
+    flex: 0 0 100%;
+    margin: 2px 0 0;
+    text-align: right;
+    font-size: 11px;
+    font-weight: 600;
+    font-style: italic;
+    opacity: 0.72;
+    white-space: nowrap;
+}
+
+body.dashboard-page .cc-mode-btn {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 6px;
+    height: auto;
+    min-height: 38px;
+    padding: 7px 10px;
+    text-align: left;
+}
+
+body.dashboard-page .cc-mode-hint {
+    flex: 0 0 100%;
+    margin: 2px 0 0;
+    text-align: right;
+    font-size: 11px;
+    font-weight: 600;
+    font-style: italic;
+    opacity: 0.72;
+    white-space: nowrap;
+}
