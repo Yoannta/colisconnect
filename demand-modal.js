@@ -431,17 +431,16 @@
             const kgOk = String(kgRaw).trim() !== "" && Number.isFinite(kgVal) && kgVal > 0;
             const qtyOk = String(qtyRaw).trim() !== "" && Number.isFinite(qtyVal) && qtyVal > 0;
             // Un seul des deux champs compte : celui de l'option choisie.
+            // « (envoi par kilos) » -> poids obligatoire (1 kg minimum).
+            // « (envoi par quantité) » -> seule la quantité compte, le poids est
+            //   inutile (le champ est même masqué) : ne jamais le réclamer.
             if (mode === "per_kg") {
-                if (!kgOk) {
-                    showError(`Indiquez le poids total estimé du colis n°${index + 1} (en kg).`, kgField);
+                if (!kgOk || kgVal < 1) {
+                    showError(`Indiquez le poids total estimé du colis n°${index + 1} (1 kg minimum).`, kgField);
                     return false;
                 }
             } else if (!qtyOk) {
                 showError(`Indiquez combien de ${name} vous envoyez (colis n°${index + 1}).`, qtyField);
-                return false;
-            }
-            if (!kgOk) {
-                showError(`Indiquez le poids total estimé du colis n°${index + 1} (1 kg minimum).`, box.querySelector(".cc-kg-input"));
                 return false;
             }
             const priceField = box.querySelector(".cc-price-input");
