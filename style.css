@@ -21197,7 +21197,7 @@ body.results-page .cc-mode-btn {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 2px 6px;
+    gap: 3px 6px;
     height: auto;
     min-height: 38px;
     padding: 7px 10px;
@@ -21208,10 +21208,12 @@ body.results-page .cc-mode-hint {
     flex: 0 0 100%;
     margin: 2px 0 0;
     text-align: right;
-    font-size: 11px;
-    font-weight: 600;
-    font-style: italic;
-    opacity: 0.72;
+    font-size: 12px;
+    /* Meme couleur et meme graisse que le texte de l'option. */
+    color: inherit;
+    font-weight: inherit;
+    font-style: normal;
+    opacity: 1;
     white-space: nowrap;
 }
 
@@ -21219,7 +21221,7 @@ body.dashboard-page .cc-mode-btn {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 2px 6px;
+    gap: 3px 6px;
     height: auto;
     min-height: 38px;
     padding: 7px 10px;
@@ -21230,9 +21232,11 @@ body.dashboard-page .cc-mode-hint {
     flex: 0 0 100%;
     margin: 2px 0 0;
     text-align: right;
-    font-size: 11px;
-    font-weight: 600;
-    font-style: italic;
-    opacity: 0.72;
+    font-size: 12px;
+    /* Meme couleur et meme graisse que le texte de l'option. */
+    color: inherit;
+    font-weight: inherit;
+    font-style: normal;
+    opacity: 1;
     white-space: nowrap;
 }
