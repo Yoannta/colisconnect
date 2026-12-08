@@ -12449,12 +12449,19 @@ body.dashboard-page.light .cc3-refused-note {
     opacity: .55;
     font-size: .78em;
     white-space: nowrap;
+    /* C'est LUI qui cede la place si les montants sont enormes : le prix remise et le
+       compte a rebours ne doivent jamais etre coupes (priorite 08/12). */
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .cc3-promo-new {
     color: #E8A317;
     font-weight: 800;
     font-size: 1em;
     white-space: nowrap;
+    flex: 0 0 auto;
 }
 /* Le compte a rebours : chiffres a largeur fixe (les secondes ne font pas sauter la
    ligne) et une pulsation lente qui attire l'oeil sans clignoter. */
@@ -12465,7 +12472,8 @@ body.dashboard-page.light .cc3-refused-note {
     color: #E8A317;
     border-radius: 6px;
     font-weight: 700;
-    font-size: .74em;
+    /* 1,5 x la taille d'avant (.74em) : Yoyo veut que le compteur se voie (08/12) */
+    font-size: 1.11em;
     font-variant-numeric: tabular-nums;
     letter-spacing: .02em;
     white-space: nowrap;

@@ -199,7 +199,7 @@
                      aria-label="Fin de la remise dans ${texteCompteur}" aria-live="off">${texteCompteur}</span>`
             : "";
         const bandeauPromo = promoDisplay
-            ? `<div class="cc3-promo-band" style="display:flex;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid rgba(232,163,23,.28);background:rgba(232,163,23,.06);overflow:hidden">
+            ? `<div class="cc3-promo-band" style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid rgba(232,163,23,.28);background:rgba(232,163,23,.06);overflow:hidden">
                  <span class="cc3-promo-line">
                    <span class="cc3-promo-old">${window.CCCommon.escapeHtml(priceDisplay)}</span>
                    <span class="cc3-promo-new">${window.CCCommon.escapeHtml(promoDisplay)}</span>
