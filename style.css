@@ -12433,6 +12433,66 @@ body.dashboard-page.light .cc3-refused-note {
    (Disponibilité) prend l'espace restant — les dates ne doivent JAMAIS
    passer à la ligne, quelle que soit la largeur de la carte */
 .cc3-details--multi { grid-template-columns: auto minmax(0, 1fr); }
+/* Bandeau promo (ancien prix barre + prix remise + compte a rebours) : enfant de la
+   grille .cc3-details, il tombe sinon dans la PREMIERE colonne et se casse en
+   plusieurs lignes. Il doit occuper la largeur entiere, comme la cellule prix. */
+.cc3-details .cc3-promo-band { grid-column: 1 / -1; }
+.cc3-promo-line {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+.cc3-promo-old {
+    text-decoration: line-through;
+    opacity: .55;
+    font-size: .78em;
+    white-space: nowrap;
+}
+.cc3-promo-new {
+    color: #E8A317;
+    font-weight: 800;
+    font-size: 1em;
+    white-space: nowrap;
+}
+/* Le compte a rebours : chiffres a largeur fixe (les secondes ne font pas sauter la
+   ligne) et une pulsation lente qui attire l'oeil sans clignoter. */
+.cc3-promo-count {
+    flex: 0 0 auto;
+    padding: 2px 7px;
+    border: 1px solid rgba(232, 163, 23, .55);
+    color: #E8A317;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: .74em;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    animation: cc-promo-pulse 1.6s ease-in-out infinite;
+}
+@keyframes cc-promo-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(232, 163, 23, 0); }
+    50% { box-shadow: 0 0 0 3px rgba(232, 163, 23, 0.16); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cc3-promo-count { animation: none; }
+}
+/* Theme clair : l'or #E8A317 tombe a ~2:1 de contraste sur fond clair, et un ancien
+   prix a 55 % d'opacite devient invisible -> or patine + ancien prix pleinement opaque. */
+body.light .cc3-promo-old {
+    opacity: 1;
+    color: #5d5d5d;
+    text-decoration-color: #b3402f;
+}
+body.light .cc3-promo-new {
+    color: #8a5c0b;
+}
+body.light .cc3-promo-count {
+    color: #8a5c0b;
+    border-color: rgba(138, 92, 11, .55);
+    background: rgba(232, 163, 23, .12);
+}
 .cards-list .cc3-card .cc3-icon {
     width: 32px;
     height: 32px;

@@ -322,23 +322,27 @@
 
         let priceHtml;
         if (promoConverted && converted) {
-            // Promo : prix barré + nouveau prix + pourcentage + COMPTEUR DE TEMPS (heures restantes)
-            const heures = (() => {
+            // Promo : ancien prix barré + prix remisé + COMPTE À REBOURS (jour:heure:minute:seconde).
+            // 08/12 (Yoyo) : le badge « -30 % » est retiré et le compteur se place sur la même
+            // ligne que le prix remisé. L'horloge n'est PAS recopiée ici : c'est celle
+            // d'offer-card.js (chargé avant ce fichier) qui anime tout [data-cc-promo-until].
+            const echeance = (() => {
                 const brut = offer.departureDate || offer.departure_date;
                 if (!brut) return null;
                 const d = new Date(String(brut).slice(0, 10) + "T00:00:00");
-                if (Number.isNaN(d.getTime())) return null;
-                const h = Math.round((d - Date.now()) / 3600000);
-                return h > 0 ? h : null;
+                return Number.isNaN(d.getTime()) ? null : d.getTime();
             })();
-            const compteur = heures !== null
-                ? `<span class="cc-day-badge">-${heures} h</span>` : "";
-            const pourcent = Number(offer.promo_percent || offer.promoPercent) || 30;
+            const texteCompteur = echeance !== null && window.CCOfferCard && typeof window.CCOfferCard.promoRemaining === "function"
+                ? window.CCOfferCard.promoRemaining(echeance) : null;
+            const compteur = texteCompteur
+                ? `<span class="cc3-promo-count" data-cc-promo-until="${echeance}" aria-label="Fin de la remise dans ${texteCompteur}" aria-live="off">${texteCompteur}</span>`
+                : "";
             priceHtml = metaCell(`Prix / ${unit}`,
-                `<span class="cc-price-old cc-mono" style="text-decoration:line-through;opacity:.6">${escape(converted.text)}</span>
+                `<span class="cc3-promo-line">
+                 <span class="cc-price-old cc-mono" style="text-decoration:line-through;opacity:.6">${escape(converted.text)}</span>
                  <span class="cc-price cc-mono cc-price-promo">${escape(promoConverted.text)}</span>
-                 <span class="cc-inclusive">-${pourcent} %</span>
                  ${compteur}
+                 </span>
                  ${converted.missingRate || promoConverted.missingRate ? `<span class="cc-warn-badge">Taux indisponible</span>` : ""}`,
                 "cc-meta-cell--price");
         } else if (converted) {

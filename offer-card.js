@@ -32,6 +32,51 @@
 
     if (window.CCOfferCard) return;
 
+    /* ── Compte à rebours des remises — format jour:heure:minute:seconde ─────────
+       Demande Yoyo (08/12/2026) : les secondes doivent bouger pour que le client
+       voie que c'est maintenant ou jamais.
+       Une SEULE horloge pour toute la page : elle relit les éléments
+       [data-cc-promo-until] à chaque seconde, donc les cartes rendues après le
+       chargement (recherche, dashboard, profil) sont animées sans code par page.
+       Départ atteint → le compteur disparaît, jamais de valeur négative.
+       aria-live reste « off » : une seconde qui parle chaque seconde rendrait la
+       page inutilisable au lecteur d'écran (le texte reste lisible à la demande). */
+    const PROMO_COUNT_SELECTOR = "[data-cc-promo-until]";
+
+    function ccPromoRemaining(untilMs) {
+        const reste = Number(untilMs) - Date.now();
+        if (!isFinite(reste) || reste <= 0) return null;
+        const total = Math.floor(reste / 1000);
+        const jours = Math.floor(total / 86400);
+        const heures = Math.floor((total % 86400) / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        const secondes = total % 60;
+        const deux = (n) => String(n).padStart(2, "0");
+        return `${jours}j ${deux(heures)}:${deux(minutes)}:${deux(secondes)}`;
+    }
+
+    function refreshPromoCounters() {
+        const noeuds = document.querySelectorAll(PROMO_COUNT_SELECTOR);
+        for (let i = 0; i < noeuds.length; i++) {
+            const noeud = noeuds[i];
+            const texte = ccPromoRemaining(noeud.getAttribute("data-cc-promo-until"));
+            if (texte === null) {
+                noeud.hidden = true;
+                noeud.textContent = "";
+            } else {
+                noeud.hidden = false;
+                noeud.textContent = texte;
+                noeud.setAttribute("aria-label", "Fin de la remise dans " + texte);
+            }
+        }
+    }
+
+    function startPromoCountdowns() {
+        if (window.__ccPromoTimer) return;
+        refreshPromoCounters();
+        window.__ccPromoTimer = setInterval(refreshPromoCounters, 1000);
+    }
+
     function getInitials(name) {
         if (!name) return "CC";
         const parts = String(name).split(" ");
@@ -136,25 +181,30 @@
         const promoDisplay = promoValide
             ? window.CCCommon.formatAmount(window.CCCommon.convertCurrency(promoNum, baseCur, userCur), userCur)
             : null;
-        const promoPourcent = Number(offer.promo_percent || offer.promoPercent) || 30;
-        const heuresRestantes = (() => {
-            const brut = offer.departureDate || offer.departure_date;
-            if (!brut) return null;
-            const d = new Date(String(brut).slice(0, 10) + "T00:00:00");
-            if (isNaN(d.getTime())) return null;
-            const h = Math.round((d - Date.now()) / 3600000);
-            return h > 0 ? h : null;
-        })();
         const htmlPrix = `<span class="cc3-price">${window.CCCommon.escapeHtml(promoDisplay || priceDisplay)}</span>
                <span class="cc3-inclusive">all inclusive</span>`;
         // Bandeau promo : posé SOUS la cellule prix, hors de la « loupe » de la carte,
         // sinon le texte est noyé par l'effet et illisible (mesure du 30/11).
+        // 08/12 (Yoyo) : le badge « −30 % » est retiré (la comparaison ancien/nouveau prix
+        // le dit déjà) et le compte à rebours tient sur LA MÊME LIGNE que le prix remisé.
+        const echeancePromo = (() => {
+            const brut = offer.departureDate || offer.departure_date;
+            if (!brut) return null;
+            const d = new Date(String(brut).slice(0, 10) + "T00:00:00");
+            return isNaN(d.getTime()) ? null : d.getTime();
+        })();
+        const texteCompteur = echeancePromo === null ? null : ccPromoRemaining(echeancePromo);
+        const compteurPromo = texteCompteur
+            ? `<span class="cc3-promo-count" data-cc-promo-until="${echeancePromo}"
+                     aria-label="Fin de la remise dans ${texteCompteur}" aria-live="off">${texteCompteur}</span>`
+            : "";
         const bandeauPromo = promoDisplay
-            ? `<div class="cc3-promo-band" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid rgba(232,163,23,.28);background:rgba(232,163,23,.06)">
-                 <span style="text-decoration:line-through;opacity:.55;font-size:.9em">${window.CCCommon.escapeHtml(priceDisplay)}</span>
-                 <span style="color:#E8A317;font-weight:800;font-size:1.12em">${window.CCCommon.escapeHtml(promoDisplay)}</span>
-                 <span style="background:#E8A317;color:#0d1420;border-radius:6px;padding:2px 8px;font-weight:800;font-size:.82em">−${promoPourcent} %</span>
-                 ${heuresRestantes !== null ? `<span style="border:1px solid rgba(232,163,23,.55);color:#E8A317;border-radius:6px;padding:2px 8px;font-weight:700;font-size:.82em">−${heuresRestantes} h</span>` : ""}
+            ? `<div class="cc3-promo-band" style="display:flex;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid rgba(232,163,23,.28);background:rgba(232,163,23,.06);overflow:hidden">
+                 <span class="cc3-promo-line">
+                   <span class="cc3-promo-old">${window.CCCommon.escapeHtml(priceDisplay)}</span>
+                   <span class="cc3-promo-new">${window.CCCommon.escapeHtml(promoDisplay)}</span>
+                   ${compteurPromo}
+                 </span>
                </div>`
             : "";
         const offerMode = String(offer.mode || "").trim();
@@ -406,5 +456,9 @@
         });
     }
 
-    window.CCOfferCard = { html: html, footer: cc3CardFooter, getInitials: getInitials };
+    window.CCOfferCard = { html: html, footer: cc3CardFooter, getInitials: getInitials, promoRemaining: ccPromoRemaining, startPromoCountdowns: startPromoCountdowns };
+
+    // L'horloge démarre dès que le module est chargé : elle ne dépend d'aucune carte
+    // déjà présente (elle relit le DOM à chaque seconde).
+    startPromoCountdowns();
 })();
