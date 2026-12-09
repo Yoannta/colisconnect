@@ -2732,6 +2732,40 @@
         setupModalFocusReturn();
     }
 
+    // ---- Offre spéciale pour un client (nominative) -------------------------
+    // Un seul point d'entrée : le bouton du panneau « Mon offre ». La popup
+    // prévient qu'on sort de l'offre publique, puis on ouvre le formulaire
+    // officiel en mode `offreSpeciale` (aucun formulaire recopié).
+    function initSpecialOffer() {
+        const modal = document.getElementById("special-offer-modal");
+        const openBtn = document.getElementById("special-offer-open");
+        const createBtn = document.getElementById("special-offer-create");
+        if (!modal || !openBtn) return;
+
+        const ouvrir = () => {
+            modal.hidden = false;
+            document.body.style.overflow = "hidden";
+            const card = modal.querySelector(".cc-modal-card");
+            try { (createBtn || card)?.focus({ preventScroll: true }); } catch (e) { }
+        };
+        const fermer = () => {
+            modal.hidden = true;
+            document.body.style.overflow = "";
+            try { openBtn.focus({ preventScroll: true }); } catch (e) { }
+        };
+
+        openBtn.addEventListener("click", ouvrir);
+        modal.querySelectorAll("[data-special-close]").forEach((b) => b.addEventListener("click", fermer));
+        modal.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") { e.stopPropagation(); fermer(); }
+        });
+        createBtn?.addEventListener("click", () => {
+            window.location.href = "post_trip.html?offreSpeciale=1";
+        });
+    }
+
+    initSpecialOffer();
+
     bootstrap().catch((error) => {
         console.error("Initialisation impossible:", error);
         ccNotify("Le tableau de bord n'a pas pu démarrer. Recharge la page.", true);

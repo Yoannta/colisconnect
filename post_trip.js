@@ -9,6 +9,24 @@
     // au-delà, avec un message clair, à l'étape « Espace & prix » et à l'envoi.
     const KILOS_MAX = 69;
 
+    // MODE OFFRE SPECIALE (post_trip.html?offreSpeciale=1) : le voyageur fait un
+    // prix pour un client qu'il connait deja, hors plateforme. Le parcours est
+    // celui du formulaire officiel, reduit a 2 etapes, et il n'ecrit JAMAIS dans
+    // `offers` : il cree une ligne dans `special_offers` (carte a part).
+    // Jamais actif en meme temps que le mode modification d'annonce.
+    const MODE_OFFRE_SPECIALE = (() => {
+        const p = new URLSearchParams(window.location.search);
+        return p.get("offreSpeciale") === "1" && !p.get("editOffer");
+    })();
+
+    // Plafond de kilos : 69 kg pour une offre publique de voyageur. En offre
+    // speciale, la quantite est celle que le client demande : un cargo garde sa
+    // capacite reelle, donc pas de plafond.
+    function kilosMaxOffre() {
+        if (MODE_OFFRE_SPECIALE && selectedProfileTypeChoice === "cargo") return Infinity;
+        return KILOS_MAX;
+    }
+
 
     const els = {
         form: document.getElementById("trip-form"),
@@ -2021,6 +2039,153 @@
         });
     }
 
+    // ═══════════ MODE OFFRE SPECIALE (post_trip.html?offreSpeciale=1) ═══════════
+    // Objectif : le voyageur fait un prix a un client qu'il connait DEJA.
+    // - on ne collecte aucun contact (le client l'a deja) : etape 4 inutile ;
+    // - on ne propose pas de prix par type de colis : etape 3 inutile ;
+    // - on n'ecrit jamais dans `offers` : la carte publique ne bouge pas.
+    function appliquerModeOffreSpeciale() {
+        if (!MODE_OFFRE_SPECIALE) return;
+
+        // 1) Deux etapes au lieu de quatre. On RETIRE les etapes 3 et 4 avant
+        //    initWizard(), sinon il les compterait encore dans sa progression.
+        ["step-special", "step-contact"].forEach((id) => document.getElementById(id)?.remove());
+        document.querySelectorAll('.wizard-progress .wp-step[data-wstep="3"], .wizard-progress .wp-step[data-wstep="4"]')
+            .forEach((d) => d.remove());
+        document.getElementById("edit-notice")?.classList.add("hidden");
+        document.querySelectorAll(".wizard-step .wsi-text").forEach((el) => {
+            el.textContent = el.textContent.replace("sur 4", "sur 2");
+        });
+
+        // 2) Libelles de l'etape 2 : on parle du colis DU CLIENT, pas d'un stock a vendre.
+        const sub = document.getElementById("step2-sub");
+        if (sub) sub.textContent = "Le colis que votre client veut envoyer, et le prix que vous lui faites.";
+        const kilosLabel = document.getElementById("kilos-label");
+        if (kilosLabel) kilosLabel.textContent = "Le client veut combien de kilos ?";
+
+        const majPrix = () => {
+            const label = document.getElementById("price-label");
+            if (label) {
+                const n = parseFloat(document.getElementById("kilos")?.value);
+                label.textContent = (n > 0)
+                    ? `Combien le facturer pour ${n} kg ?`
+                    : "Combien le facturer ?";
+            }
+            // Un cargo garde sa capacite reelle : on ne lui impose pas 69 kg.
+            if (els.kilos) {
+                if (selectedProfileTypeChoice === "cargo") els.kilos.removeAttribute("max");
+                else els.kilos.setAttribute("max", String(KILOS_MAX));
+            }
+        };
+        els.kilos?.addEventListener("input", majPrix);
+        els.kilos?.addEventListener("change", majPrix);
+        majPrix();
+
+        // 3) Le prix est un TOTAL pour des kilos : le choix kg/CBM n'a plus de sens ici.
+        document.getElementById("cargo-unit-choice")?.classList.add("hidden");
+        selectedPriceUnit = "kg";
+
+        // 4) Le bouton de fin de parcours
+        const next = document.querySelector("#step-colis .wizard-next");
+        if (next) next.textContent = "Générer le lien";
+    }
+
+    function afficherLienOffreSpeciale(jeton) {
+        const url = new URL("offre-speciale.html?t=" + encodeURIComponent(jeton), window.location.href).href;
+        const champ = document.getElementById("special-offer-link");
+        const etat = document.getElementById("special-offer-copy-state");
+        const overlay = document.getElementById("specialSuccessOverlay");
+        const copier = document.getElementById("special-offer-copy");
+        if (champ) champ.value = url;
+        if (etat) etat.textContent = "Le lien expire dans 72 h et ne sert qu'une fois. La page qui l'ouvre est la prochaine étape.";
+        if (copier) {
+            copier.addEventListener("click", async () => {
+                try {
+                    await navigator.clipboard.writeText(url);
+                    if (etat) etat.textContent = "Lien copié.";
+                } catch (e) {
+                    champ?.select();
+                    if (etat) etat.textContent = "Copiez le lien à la main (Ctrl+C).";
+                }
+            });
+        }
+        document.getElementById("special-success-close")?.addEventListener("click", () => closeDialog(overlay));
+        openDialog(overlay, copier);
+    }
+
+    async function creerOffreSpeciale() {
+        const errBox = document.getElementById("step2-errors");
+        const btn = document.querySelector("#step-colis .wizard-next");
+        const kg = parseFloat(els.kilos?.value);
+        const total = parseFloat(els.price?.value);
+        const devise = String(els.priceCurrencyInput?.value || "").trim()
+            || (window.CCCommon.getUserCurrency ? window.CCCommon.getUserCurrency() : "EUR");
+        const dep = String(els.departure?.value || "").trim();
+        const dst = String(els.destination?.value || "").trim();
+        const dates = collectTripDates();
+        const userId = window.CCCommon?.state?.user?.id || null;
+
+        if (!userId) {
+            if (window.CCCommon.openAuthGate) {
+                window.CCCommon.openAuthGate("post_trip.html?offreSpeciale=1");
+                return;
+            }
+            showNotice("Reconnectez-vous pour créer une offre spéciale.", "danger", false);
+            return;
+        }
+        if (errBox) errBox.classList.add("hidden");
+        if (btn) { btn.disabled = true; btn.textContent = "Création..."; }
+        let cree = false;
+        try {
+            const codes = await Promise.all([
+                window.CCCommon?._getCountryCode
+                    ? window.CCCommon._getCountryCode(dep).catch(() => null) : Promise.resolve(null),
+                window.CCCommon?._getCountryCode
+                    ? window.CCCommon._getCountryCode(dst).catch(() => null) : Promise.resolve(null)
+            ]);
+            const jeton = (window.crypto && window.crypto.randomUUID)
+                ? window.crypto.randomUUID().replace(/-/g, "")
+                : (Date.now().toString(16) + Math.random().toString(16).slice(2, 10));
+            const corps = {
+                user_id: userId,
+                token: jeton,
+                title: `Offre spéciale ${dep} -> ${dst}`,
+                origin: dep,
+                destination: dst,
+                origin_country_code: codes[0] || null,
+                destination_country_code: codes[1] || null,
+                city_origin: String(els.cityDeparture?.value || "").trim() || null,
+                city_destination: String(els.cityDestination?.value || "").trim() || null,
+                departure_date: dates[0],
+                extra_dates: dates.slice(1),
+                profile_type: selectedProfileTypeChoice === "cargo" ? "cargo" : "traveler",
+                wanted_kg: Math.round(kg),
+                total_price: total,
+                currency: devise,
+                price_unit: "kg",
+                transport_mode: selectedTransportMode || null
+            };
+            const { data, error } = await window.ccSupabase
+                .from("special_offers")
+                .insert(corps)
+                .select("token")
+                .single();
+            if (error) throw error;
+            cree = true;
+            afficherLienOffreSpeciale(data?.token || jeton);
+        } catch (e) {
+            console.error("[offre speciale] échec :", e);
+            showNotice("Impossible de créer l'offre spéciale pour le moment. Vérifiez votre connexion, puis réessayez.", "danger", true);
+        } finally {
+            if (btn) {
+                // Apres une creation, on laisse le bouton ferme : un 2e clic
+                // creerait un doublon de la meme offre.
+                if (cree) { btn.disabled = true; btn.textContent = "Lien généré"; }
+                else { btn.disabled = false; btn.textContent = "Générer le lien"; }
+            }
+        }
+    }
+
     // ═══════════ Wizard multi-étapes (4 pages + progression) ═══════════
     function initWizard() {
         const form = document.getElementById("trip-form");
@@ -2201,7 +2366,7 @@
                 const priceVisible = priceGroup && !priceGroup.classList.contains("hidden");
                 const unitVisible = unitChoice && !unitChoice.classList.contains("hidden");
                 const kilosManque = kilosVisible && (isNaN(k) || k <= 0);
-                const kilosTrop = kilosVisible && !isNaN(k) && k > KILOS_MAX;
+                const kilosTrop = kilosVisible && !isNaN(k) && k > kilosMaxOffre();
                 // Cargo : le prix n'est exige qu'une fois l'unite choisie (le champ est
                 // cache avant). Avant, un champ invisible bloquait l'etape 2.
                 const unitManque = unitVisible && !choixUniteFait;
@@ -2220,7 +2385,7 @@
                 let target = null;
                 let group = null;
                 let msg = "";
-                if (kilosManque) { target = kilos; msg = "Indiquez le nombre de kilos disponibles"; }
+                if (kilosManque) { target = kilos; msg = MODE_OFFRE_SPECIALE ? "Indiquez combien de kilos votre client veut envoyer" : "Indiquez le nombre de kilos disponibles"; }
                 else if (kilosTrop) { target = kilos; msg = "Maximum " + KILOS_MAX + " kg par offre"; }
                 else if (unitManque) { target = unitChoice.querySelector(".cargo-unit-btn"); group = unitChoice; msg = "Choisissez prix au kilo ou prix au CBM"; }
                 else if (priceManque) { target = price; msg = "Indiquez un prix d'au moins 1"; }
@@ -2260,6 +2425,12 @@
                     return;
                 }
                 if (errBox3) errBox3.classList.add("hidden");
+            }
+            // Mode offre speciale : le parcours s'arrete a l'etape 2. Le bouton
+            // « Générer le lien » CREE la carte au lieu d'avancer dans le wizard.
+            if (MODE_OFFRE_SPECIALE && current === 1) {
+                void creerOffreSpeciale();
+                return;
             }
             showStep(current + 1);
         }
@@ -2388,6 +2559,7 @@
         els.cityDestination = document.getElementById("city-destination");
         bindModalEvents();
         bindEvents();
+        appliquerModeOffreSpeciale();
         initWizard();
 
         // ATTENTION : EN DERNIER. Les champs pays/villes viennent d'etre crees par

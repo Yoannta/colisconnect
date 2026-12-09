@@ -18,7 +18,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,700;0,800;1,400;1,700;1,800&family=JetBrains+Mono:wght@400;500;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261208b">
+    <link rel="stylesheet" href="style.css?v=20261209a">
     <link rel="stylesheet" href="demand-modal.css?v=4">
     <!-- Drapeaux de la carte d'offre (comme sur la page des offres) -->
     <link rel="stylesheet" href="assets/flag-icons/css/flag-icons.min.css">
@@ -36,7 +36,7 @@
     <!-- Carte d'offre partagée (identique à la page des offres) -->
     <script defer src="offer-card.js?v=20261208b"></script>
     <script defer src="demand-modal.js?v=20261128d"></script>
-    <script defer src="dashboard.js?v=20261106n"></script>
+    <script defer src="dashboard.js?v=20261209a"></script>
     <script defer src="promo-accept.js?v=20261206a"></script>
 </head>
 
@@ -118,6 +118,20 @@
                             <span class="cc-sr-only">Chargement...</span>
                             <span class="cc-skeleton cc-skeleton-card" aria-hidden="true"></span>
                         </div>
+                    </div>
+                    <!-- OFFRE SPECIALE (nominative) : elle ne modifie jamais l'offre publique.
+                         Point d'entree unique, depuis le tableau de bord voyageur. -->
+                    <div class="special-offer-cta">
+                        <button type="button" class="btn secondary compact full-width" id="special-offer-open">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                                <line x1="7" y1="7" x2="7.01" y2="7" />
+                            </svg>
+                            Prix spécial pour un client
+                        </button>
+                        <p class="special-offer-hint">Pour un client que vous connaissez déjà, hors de la plateforme.
+                            Votre offre publique garde son prix et ses kilos.</p>
                     </div>
                 </article>
 
@@ -410,6 +424,26 @@
     </main>
 
     <div id="mobile-bottom-nav-root"></div>
+
+    <!-- POPUP OFFRE SPECIALE : avertit avant de quitter le formulaire public -->
+    <div id="special-offer-modal" class="cc-modal" hidden>
+        <div class="cc-modal-overlay" data-special-close></div>
+        <div class="cc-modal-card" role="dialog" aria-modal="true" aria-labelledby="special-offer-modal-title" tabindex="-1">
+            <header class="cc-modal-head">
+                <h2 id="special-offer-modal-title">Prix spécial pour un client</h2>
+                <button type="button" class="cc-icon-btn" data-special-close aria-label="Fermer">&times;</button>
+            </header>
+            <div class="cc-modal-body">
+                <p>Vous allez créer une offre spéciale pour un client hors de la plateforme.</p>
+                <p class="special-offer-note">C'est une offre à part : votre offre publique garde son prix et ses kilos.
+                    Le client recevra un lien vers cette offre-là, et lui seul verra ce prix.</p>
+            </div>
+            <footer class="cc-modal-foot">
+                <button type="button" class="btn secondary" data-special-close>Annuler</button>
+                <button type="button" class="btn primary" id="special-offer-create">Créer l'offre spéciale</button>
+            </footer>
+        </div>
+    </div>
 
     <div id="offer-details-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="offer-modal-title">
         <div class="modal-card traveler-modal-card">

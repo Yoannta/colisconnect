@@ -21308,3 +21308,53 @@ body.dashboard-page .cc-mode-hint {
     opacity: 1;
     white-space: nowrap;
 }
+
+/* ===== Offre spéciale pour un client (nominative) =====
+   Entrée dans le panneau « Mon offre » du tableau de bord voyageur,
+   et rendu du lien dans la popup de fin de parcours (post_trip). */
+.special-offer-cta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 14px;
+}
+
+.special-offer-cta .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.special-offer-hint {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    opacity: .78;
+}
+
+.special-offer-note {
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+    opacity: .78;
+}
+
+.special-link-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.special-link-row .form-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 13px;
+}
+
+.special-link-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+}
