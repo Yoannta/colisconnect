@@ -1251,8 +1251,9 @@
         const destinationCountry = String(els.destination?.value || "").trim();
 
         // [ENTREPRISE / CARGO] Dates multiples : collecte de la date principale + dates ajoutées
+        // En offre speciale la date n'est pas demandee : tripDates est vide et c'est normal.
         const tripDates = collectTripDates();
-        if (!tripDates.length) {
+        if (!tripDates.length && !MODE_OFFRE_SPECIALE) {
             publishing = false;
             revealStepError(0, "Indiquez la date du voyage", els.dateDepart);
             return;
@@ -2047,6 +2048,11 @@
     function appliquerModeOffreSpeciale() {
         if (!MODE_OFFRE_SPECIALE) return;
 
+        // 0) Pas de date de voyage : le client connait deja son envoi. On retire le
+        //    champ du DOM — sinon il resterait `required` dans une etape visible et
+        //    le navigateur bloquerait la creation sans message (decision Yoyo 10/12).
+        document.getElementById("date-group")?.remove();
+
         // 1) Deux etapes au lieu de quatre. On RETIRE les etapes 3 et 4 avant
         //    initWizard(), sinon il les compterait encore dans sa progression.
         ["step-special", "step-contact"].forEach((id) => document.getElementById(id)?.remove());
@@ -2088,6 +2094,44 @@
         // 4) Le bouton de fin de parcours
         const next = document.querySelector("#step-colis .wizard-next");
         if (next) next.textContent = "Générer le lien";
+
+        // 5) La barre de progression garde son design mais ne montre QUE les etapes
+        //    reellement traversees. Le JS generique ne connait que des index (0 a 3)
+        //    et recalculait « done » sur 4 points : a l'etape 2, `done` n'etait
+        //    jamais pose et le client croyait qu'il restait des etapes. Ici on
+        //    reecrit les etats apres chaque changement d'etape, sur 2 points.
+        const rail = document.querySelector(".wizard-progress");
+        if (rail) {
+            const peindre = () => {
+                const etapes = Array.from(document.querySelectorAll("#trip-form .wizard-step"));
+                const actif = etapes.findIndex((s) => s.classList.contains("active"));
+                const points = Array.from(rail.querySelectorAll(".wp-step"));
+                points.forEach((d, i) => {
+                    d.classList.toggle("active", i === actif);
+                    d.classList.toggle("done", i < actif);
+                    if (i === actif) d.setAttribute("aria-current", "step");
+                    else d.removeAttribute("aria-current");
+                    // Le numero laisse la place a une coche sur une etape franchie :
+                    // c'est le rendu « done » que le design prevoyait.
+                    const dot = d.querySelector(".wp-dot");
+                    if (!dot) return;
+                    if (i < actif && dot.dataset.coche !== "1") {
+                        dot.dataset.numero = dot.textContent.trim();
+                        dot.dataset.coche = "1";
+                        dot.textContent = "✓";
+                    } else if (i >= actif && dot.dataset.coche === "1") {
+                        dot.textContent = dot.dataset.numero || String(i + 1);
+                        delete dot.dataset.coche;
+                    }
+                });
+            };
+            // Le stepper generique ne connait que les index 0-3 : a l'etape 2 il ne
+            // posait jamais `done`. On reecrit les etats apres chaque changement.
+            new MutationObserver(peindre).observe(rail, {
+                subtree: true, attributes: true, attributeFilter: ["class"]
+            });
+            peindre();
+        }
     }
 
     function afficherLienOffreSpeciale(jeton) {
@@ -2122,6 +2166,8 @@
             || (window.CCCommon.getUserCurrency ? window.CCCommon.getUserCurrency() : "EUR");
         const dep = String(els.departure?.value || "").trim();
         const dst = String(els.destination?.value || "").trim();
+        // La date n'est pas demandee en offre speciale : on ne l'envoie pas,
+        // la colonne est nullable (et la date de peremption du prix est `expires_at`).
         const dates = collectTripDates();
         const userId = window.CCCommon?.state?.user?.id || null;
 
@@ -2156,7 +2202,7 @@
                 destination_country_code: codes[1] || null,
                 city_origin: String(els.cityDeparture?.value || "").trim() || null,
                 city_destination: String(els.cityDestination?.value || "").trim() || null,
-                departure_date: dates[0],
+                departure_date: dates[0] || null,
                 extra_dates: dates.slice(1),
                 profile_type: selectedProfileTypeChoice === "cargo" ? "cargo" : "traveler",
                 wanted_kg: Math.round(kg),
@@ -2267,11 +2313,14 @@
                 }
 
                 // 2) Pays de départ / arrivée + date — le premier champ vide.
+                //    La date n'est pas demandee en offre speciale : le bloc est retire du DOM.
                 const req = [
                     { id: "departure", msg: "Indiquez le pays de départ" },
-                    { id: "destination", msg: "Indiquez le pays d'arrivée" },
-                    { id: "date-depart", msg: "Indiquez la date du voyage" }
+                    { id: "destination", msg: "Indiquez le pays d'arrivée" }
                 ];
+                if (!MODE_OFFRE_SPECIALE) {
+                    req.push({ id: "date-depart", msg: "Indiquez la date du voyage" });
+                }
                 for (const it of req) {
                     const el = document.getElementById(it.id);
                     if (el && !el.value.trim()) {

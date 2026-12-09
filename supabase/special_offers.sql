@@ -29,7 +29,7 @@ create table if not exists public.special_offers (
   destination_country_code text,
   city_origin text,
   city_destination text,
-  departure_date date not null,
+  departure_date date,                             -- facultative : le client connait deja son envoi
   extra_dates jsonb not null default '[]'::jsonb,
   profile_type text not null default 'traveler',   -- traveler | cargo
   wanted_kg integer not null,                      -- « le client veut combien de kilos »
