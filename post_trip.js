@@ -2063,6 +2063,24 @@
             el.textContent = el.textContent.replace("sur 4", "sur 2");
         });
 
+        // 1 bis) JAUGE DE PROGRESSION (.wsi-gauge / .wsi-fill) : le HTML fige les
+        //    largeurs 25 / 50 / 75 / 100 pour QUATRE etapes. A deux etapes, la barre
+        //    s'arretait a 25 % puis 50 % : la moitie restait grise et on croyait
+        //    qu'il manquait des etapes. On recalcule sur les etapes REELLES.
+        const infos = Array.from(document.querySelectorAll("#trip-form .wizard-step .wizard-step-info"));
+        const nbEtapes = Math.max(1, infos.length);
+        infos.forEach((info, i) => {
+            const pct = Math.round(((i + 1) / nbEtapes) * 100);
+            const jauge = info.querySelector(".wsi-gauge");
+            const remplissage = info.querySelector(".wsi-fill");
+            if (jauge) {
+                jauge.setAttribute("aria-valuemin", "0");
+                jauge.setAttribute("aria-valuemax", "100");
+                jauge.setAttribute("aria-valuenow", String(pct));
+            }
+            if (remplissage) remplissage.style.width = pct + "%";
+        });
+
         // 2) Libelles de l'etape 2 : on parle du colis DU CLIENT, pas d'un stock a vendre.
         const sub = document.getElementById("step2-sub");
         if (sub) sub.textContent = "Le colis que votre client veut envoyer, et le prix que vous lui faites.";
