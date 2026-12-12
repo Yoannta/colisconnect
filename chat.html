@@ -41,7 +41,7 @@
     <script defer src="devise.js?v=2"></script>
     <script defer src="admin-banner.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <script defer src="chat.js?v=20261118c"></script>
+    <script defer src="chat.js?v=20261212a"></script>
 </head>
 
 <body class="chat-page">
@@ -213,29 +213,8 @@
         </div>
     </div>
 
-    <div id="split-payment-modal" class="modal hidden" role="dialog" aria-modal="true">
-        <div class="modal-card" style="width: min(380px, calc(100vw - 32px)); max-height: 95vh; overflow-y: auto;">
-            <button id="split-payment-close" class="close-modal" aria-label="Fermer"
-                onclick="document.getElementById('split-payment-modal').classList.add('hidden')">x</button>
-            <div id="payment-modal-container"></div>
-            <!-- Paiement manuel (preuve de virement / capture) : ce panneau etait
-                 reference par chat.js mais absent du HTML -> modale vide. -->
-            <div id="manual-payment-panel" style="display:none; padding: 4px 4px 8px;">
-                <h3 id="manual-payment-title" style="margin: 0 0 8px; font-weight: 700;">Preuve de paiement</h3>
-                <p id="manual-payment-hint" style="margin: 0 0 16px; color: var(--muted, #9ca3af); font-size: 0.88rem; line-height: 1.5;">
-                    Televersez une capture du virement ou du paiement mobile effectue.
-                </p>
-                <label for="split-payment-receipt" style="display:block; font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; color: #cbd5e1;">Capture du paiement</label>
-                <input type="file" id="split-payment-receipt" accept="image/png,image/jpeg,image/webp"
-                    style="width:100%; padding: 12px; border-radius: 10px; border: 1px dashed rgba(255,255,255,0.25); background: rgba(255,255,255,0.04); color: #e5e7eb;">
-                <p id="manual-payment-error" style="display:none; margin: 10px 0 0; color: #f87171; font-size: 0.82rem;"></p>
-                <button type="button" id="split-payment-submit" class="btn primary"
-                    style="width:100%; margin-top: 16px;">Confirmer le paiement</button>
-                <button type="button" id="split-payment-cancel" class="btn ghost"
-                    style="width:100%; margin-top: 10px;">Annuler</button>
-            </div>
-        </div>
-    </div>
+    <!-- La modale de paiement du site vit desormais dans paiement-commission.js
+         et n'est montee que sur la page qui en a besoin. -->
 
     <div id="payment-hub-modal" class="modal hidden" role="dialog" aria-modal="true">
         <div class="modal-card"
@@ -427,6 +406,10 @@
     <script src="guide-session.js?v=1" defer></script>
     <script src="guide-intents.js?v=1" defer></script>
     <script src="mascotte-chat.js?v=20261105a" defer></script>
+
+    <!-- La modale de paiement des frais de mise en relation : un seul module,
+         partage avec la page du lien nominatif (offre-speciale.html). -->
+    <script src="paiement-commission.js?v=20261212a" defer></script>
 
 </body>
 

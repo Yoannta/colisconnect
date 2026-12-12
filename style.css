@@ -21427,19 +21427,45 @@ body.dashboard-page .cc-mode-hint {
     padding: 4px 8px;
     border-radius: 999px;
     white-space: nowrap;
+    font-family: inherit;
 }
 
 /* La couleur du texte est dérivée de son fond (U11). Le fond du badge est un
    voile translucide posé sur une surface SOMBRE : le texte doit donc être clair,
    sinon il devient illisible (constaté à la capture du 12/12). */
-.special-history-badge.is-active {
+.special-history-badge.is-attente {
+    color: #f2ce8a;
+    background: rgba(232, 164, 36, 0.16);
+}
+
+.special-history-badge.is-paid {
     color: #8df3e2;
     background: rgba(19, 236, 200, 0.16);
 }
 
-.special-history-badge.is-expired {
-    color: #f2ce8a;
-    background: rgba(232, 164, 36, 0.16);
+/* « Relancer » : ce n'est pas une étiquette, c'est le geste qui repousse
+   l'échéance de 72 h. Il doit se voir comme un bouton, pas comme un état. */
+.special-history-badge.is-relancer {
+    color: #ffd7d7;
+    background: rgba(248, 113, 113, 0.18);
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    cursor: pointer;
+}
+
+.special-history-badge.is-relancer:hover {
+    background: rgba(248, 113, 113, 0.30);
+}
+
+.special-history-badge.is-relancer:disabled {
+    opacity: .6;
+    cursor: progress;
+}
+
+.special-history-paid-note {
+    font-size: 12px;
+    color: #7d8794;
+    align-self: center;
+    white-space: nowrap;
 }
 
 .special-history-empty {

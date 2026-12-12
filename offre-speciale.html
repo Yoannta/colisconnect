@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offre spéciale — ColisConnect</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" href="style.css?v=20261212a">
+    <style>
+        /* Page isolee : un seul travail, afficher l'offre et encaisser. */
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at 50% 0%, rgba(255, 149, 0, 0.10), transparent 55%), #0b0d10;
+            color: #e8ecf1;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px;
+        }
+
+        .os-card {
+            width: min(460px, 100%);
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            border-radius: 20px;
+            padding: 28px 24px 22px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        }
+
+        .os-eyebrow {
+            font-size: 11px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #ff9500;
+            font-weight: 700;
+            margin: 0 0 10px;
+        }
+
+        .os-title {
+            font-size: 22px;
+            font-weight: 800;
+            line-height: 1.25;
+            margin: 0 0 6px;
+        }
+
+        .os-sub {
+            font-size: 13.5px;
+            color: #9aa4b2;
+            margin: 0 0 22px;
+            line-height: 1.5;
+        }
+
+        .os-route {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .os-arrow {
+            color: #ff9500;
+        }
+
+        .os-rows {
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            margin: 18px 0 20px;
+        }
+
+        .os-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 11px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 14px;
+        }
+
+        .os-row span:first-child {
+            color: #9aa4b2;
+        }
+
+        .os-row strong {
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .os-total strong {
+            font-size: 17px;
+            color: #ffd08a;
+        }
+
+        .os-state {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 13px;
+            padding: 11px 13px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+            line-height: 1.45;
+        }
+
+        .os-state.is-wait {
+            background: rgba(255, 149, 0, 0.10);
+            border: 1px solid rgba(255, 149, 0, 0.28);
+            color: #f3cd92;
+        }
+
+        .os-state.is-paid {
+            background: rgba(52, 211, 153, 0.10);
+            border: 1px solid rgba(52, 211, 153, 0.30);
+            color: #8df3c8;
+        }
+
+        .os-state.is-dead {
+            background: rgba(248, 113, 113, 0.10);
+            border: 1px solid rgba(248, 113, 113, 0.28);
+            color: #f5b0b0;
+        }
+
+        .os-btn {
+            width: 100%;
+            border: none;
+            border-radius: 14px;
+            padding: 15px 18px;
+            font-size: 15.5px;
+            font-weight: 800;
+            cursor: pointer;
+            background: linear-gradient(135deg, #ff9500, #ff7a00);
+            color: #1a1205;
+        }
+
+        .os-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .os-note {
+            font-size: 12px;
+            color: #7d8794;
+            text-align: center;
+            margin: 14px 0 0;
+            line-height: 1.5;
+        }
+
+        .os-load {
+            text-align: center;
+            color: #9aa4b2;
+            font-size: 14px;
+            padding: 30px 0;
+        }
+
+        .os-hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body>
+    <main class="os-card">
+        <div id="os-loading" class="os-load">Chargement de votre offre…</div>
+
+        <section id="os-offer" class="os-hidden">
+            <p class="os-eyebrow">Offre nominative</p>
+            <div class="os-route">
+                <span id="os-origin">—</span>
+                <span class="os-arrow">→</span>
+                <span id="os-destination">—</span>
+            </div>
+            <p class="os-sub" id="os-voyageur">Préparée pour vous par un voyageur.</p>
+
+            <div class="os-rows">
+                <div class="os-row"><span>Kilos réservés</span><strong id="os-kg">—</strong></div>
+                <div class="os-row os-total"><span>Prix convenu</span><strong id="os-total">—</strong></div>
+            </div>
+
+            <div id="os-state" class="os-state is-wait"></div>
+
+            <button type="button" id="os-pay" class="os-btn">Payer les frais de mise en relation</button>
+            <p class="os-note" id="os-note">Vous serez connecté ou inscrit en une étape, puis le paiement
+                s'ouvre directement ici.</p>
+        </section>
+
+        <section id="os-error" class="os-hidden">
+            <p class="os-eyebrow">Lien indisponible</p>
+            <h1 class="os-title" id="os-error-title">Ce lien n'est plus valable.</h1>
+            <p class="os-sub" id="os-error-text">Demandez au voyageur de vous renvoyer le lien.</p>
+        </section>
+    </main>
+
+    <!-- La modale de paiement est celle du site : meme markup, meme CSS, meme code.
+         Aucune deuxieme implementation. -->
+    <div id="split-payment-modal" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-card" style="width: min(380px, calc(100vw - 32px)); max-height: 95vh; overflow-y: auto;">
+            <button id="split-payment-close" class="close-modal" aria-label="Fermer"
+                onclick="document.getElementById('split-payment-modal').classList.add('hidden')">x</button>
+            <div id="payment-modal-container"></div>
+            <div id="manual-payment-panel" style="display:none; padding: 4px 4px 8px;">
+                <h3 id="manual-payment-title" style="margin: 0 0 8px; font-weight: 700;">Preuve de paiement</h3>
+                <p id="manual-payment-hint"
+                    style="margin: 0 0 16px; color: var(--muted, #9ca3af); font-size: 0.88rem; line-height: 1.5;">
+                    Televersez une capture du virement ou du paiement mobile effectue.
+                </p>
+                <label for="split-payment-receipt"
+                    style="display:block; font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; color: #cbd5e1;">Capture
+                    du paiement</label>
+                <input type="file" id="split-payment-receipt" accept="image/png,image/jpeg,image/webp"
+                    style="width:100%; padding: 12px; border-radius: 10px; border: 1px dashed rgba(255,255,255,0.25); background: rgba(255,255,255,0.04); color: #e5e7eb;">
+                <p id="manual-payment-error" style="display:none; margin: 10px 0 0; color: #f87171; font-size: 0.82rem;">
+                </p>
+                <button type="button" id="split-payment-submit" class="btn primary"
+                    style="width:100%; margin-top: 16px;">Confirmer le paiement</button>
+                <button type="button" id="split-payment-cancel" class="btn ghost"
+                    style="width:100%; margin-top: 10px;">Annuler</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SDK Supabase + init du site (session, devise) : les memes que partout. -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-init.js?v=2"></script>
+    <script src="devise.js?v=3"></script>
+    <script src="standalone-common.js?v=20261030a"></script>
+    <script src="paiement-commission.js?v=20261212a"></script>
+    <script src="offre-speciale.js?v=20261212a"></script>
+</body>
+
+</html>

@@ -1181,12 +1181,17 @@
         });
     }
 
-    async function openSplitPaymentModal(type = "commission", totalAmount = null) {
+    async function openSplitPaymentModal(type = "commission", totalAmount = null, reservationId = null) {
+        // La modale elle-meme vit dans paiement-commission.js (une seule
+        // implementation, partagee avec la page du lien nominatif).
+        if (window.CCPaiementCommission && typeof window.CCPaiementCommission.monter === "function") {
+            window.CCPaiementCommission.monter();
+        }
         const thread = state.activeThreadData;
-        if (!thread) return alert("Données de réservation introuvables.");
+        if (!thread && !reservationId) return alert("Données de réservation introuvables.");
 
         // Montant total = prix/kg x kilos choisis, ou total_amount enregistre.
-        const resTotal = Number(thread.reservation?.total_amount || 0);
+        const resTotal = Number(thread?.reservation?.total_amount || 0);
         if (totalAmount != null) PAYMENT_STATE.totalAmount = Number(totalAmount) || 0;
         if (!PAYMENT_STATE.totalAmount && resTotal) PAYMENT_STATE.totalAmount = resTotal;
         const total = Number(PAYMENT_STATE.totalAmount) || 0;
@@ -1542,6 +1547,16 @@
 
         els.chatPayBtn?.addEventListener("click", () => {
             const thread = state.activeThreadData;
+            // La modale de paiement n'est plus DANS le chat : elle vit dans
+            // paiement-commission.js, partagee avec la page du lien nominatif, et
+            // se monte ici a la demande (une seule implementation, pas de copie).
+            if (window.CCPaiementCommission && typeof window.CCPaiementCommission.monter === "function") {
+                window.CCPaiementCommission.monter();
+            }
+            const reservationId = thread?.reservation?.id
+                || thread?.reservation_id
+                || thread?.reservationId
+                || state.activeReservationId;
             // Commission deja payee : on passe directement a la preuve de paiement
             // au voyageur (l'ancien flux redemandait les kilos et rouvrait un choix
             // de carte/mobile inadapte).
@@ -1553,7 +1568,7 @@
             // Commission au forfait : on ne demande plus le nombre de kilos, on va
             // droit au choix du moyen de paiement.
             void availableKg;
-            openSplitPaymentModal("commission", thread?.reservation?.total_amount || 0);
+            openSplitPaymentModal("commission", thread?.reservation?.total_amount || 0, reservationId);
         });
 
         // Bouton confirmation de la modale kg

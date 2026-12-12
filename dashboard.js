@@ -2795,22 +2795,44 @@
             charger();
         };
 
-        const ligneHtml = (o) => {
-            const expiree = String(o.status || "") !== "active"
+        // Trois etats, dans l'ordre de lecture de Yoyo :
+        //   Payé     — la reservation liee a l'offre est payee (ou status 'paid')
+        //   Attente  — le lien court, le client ne l'a pas encore regle
+        //   Relancer — le lien a expire sans paiement ; le marqueur est cliquable
+        //              et repousse l'echeance de 72 h (retour a « Attente »)
+        const etatLigne = (o) => {
+            const statut = String(o.status || "").toLowerCase();
+            if (statut === "paid" || o.paid_at) return "paid";
+            const expiree = statut !== "active"
                 || (o.expires_at && new Date(o.expires_at).getTime() < Date.now());
+            return expiree ? "relancer" : "attente";
+        };
+
+        const LIBELLES = { paid: "Payé", attente: "Attente", relancer: "Relancer" };
+
+        const ligneHtml = (o) => {
+            const etat = etatLigne(o);
             const route = [o.origin, o.destination].filter(Boolean).join(" → ");
             const prix = (Number(o.total_price || 0).toLocaleString("fr-FR") + " " + (o.currency || "")).trim();
+            const badge = etat === "relancer"
+                ? '<button type="button" class="special-history-badge is-relancer" data-relancer="'
+                    + esc(o.id) + '" title="Le lien a expiré : cliquez pour le relancer 72 h">Relancer</button>'
+                : '<span class="special-history-badge is-' + etat + '">' + LIBELLES[etat] + '</span>';
+            // Le lien ne sert plus a rien une fois paye : on le dit au lieu de laisser
+            // un bouton qui ouvrirait une offre close.
+            const copier = etat === "paid"
+                ? '<span class="special-history-paid-note">Lien réglé</span>'
+                : '<button type="button" class="btn secondary compact" data-copy-link="'
+                    + esc(urlDe(o.token)) + '">Copier le lien</button>';
             return '<div class="special-history-row">'
-                + '<span class="special-history-badge ' + (expiree ? "is-expired" : "is-active") + '">'
-                + (expiree ? "Expiré" : "Actif") + '</span>'
+                + badge
                 + '<div class="special-history-main">'
                 + '<span class="special-history-route">' + esc(route) + '</span>'
                 + '<span class="special-history-date">créé le ' + esc(dateFr(o.created_at)) + '</span>'
                 + '</div>'
                 + '<span class="special-history-meta">'
                 + esc(Number(o.wanted_kg || 0) + " kg · " + prix) + '</span>'
-                + '<button type="button" class="btn secondary compact" data-copy-link="'
-                + esc(urlDe(o.token)) + '">Copier le lien</button>'
+                + copier
                 + '</div>';
         };
 
@@ -2823,7 +2845,7 @@
             try {
                 const { data, error } = await window.ccSupabase
                     .from("special_offers")
-                    .select("id, token, origin, destination, wanted_kg, total_price, currency, status, expires_at, created_at")
+                    .select("id, token, origin, destination, wanted_kg, total_price, currency, status, expires_at, paid_at, created_at")
                     .order("created_at", { ascending: false })
                     .limit(100);
                 if (error) throw error;
@@ -2850,6 +2872,32 @@
                             b.textContent = "Copie impossible";
                         }
                         setTimeout(() => { b.textContent = avant; }, 1800);
+                    });
+                });
+                // « Relancer » : le lien a expire sans paiement. On repousse l'echeance
+                // de 72 h et on remet le statut a « active ». RLS : la ligne est la
+                // sienne, l'update ne peut toucher que la sienne.
+                liste.querySelectorAll("[data-relancer]").forEach((b) => {
+                    b.addEventListener("click", async () => {
+                        const id = Number(b.dataset.relancer);
+                        if (!id || b.disabled) return;
+                        const avant = b.textContent;
+                        b.disabled = true;
+                        b.textContent = "Relance…";
+                        try {
+                            const nouvelle = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+                            const { error } = await window.ccSupabase
+                                .from("special_offers")
+                                .update({ status: "active", expires_at: nouvelle })
+                                .eq("id", id);
+                            if (error) throw error;
+                            await charger();
+                        } catch (e) {
+                            console.error("[relance offre speciale] échec :", e);
+                            b.disabled = false;
+                            b.textContent = avant;
+                            ccNotify("Le lien n'a pas pu être relancé.", true);
+                        }
                     });
                 });
             } catch (e) {
