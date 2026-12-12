@@ -311,3 +311,135 @@
 .profil-demande-colis-nom {
   font-weight: 700;
 }
+
+
+/* ===== Signaler un litige (idee 9, etape 1) =====
+   Bande discrete sous le header du profil : elle doit se voir sans crier, parce
+   qu'elle parle d'un probleme. Espacement dans l'echelle 8/12/16/24 (grille U02),
+   texte a gauche (U03), 4/8 px de padding vertical contre 16 horizontal (U15). */
+.litige-bande {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  margin: 0 0 16px;
+  border: 1px dashed rgba(248, 113, 113, 0.45);
+  border-radius: 12px;
+  background: rgba(248, 113, 113, 0.07);
+}
+
+.litige-bande-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.litige-bande-texte strong {
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.litige-bande-texte span {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #9aa4b2;
+}
+
+.litige-bande-btn {
+  flex: 0 0 auto;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, 0.6);
+  background: transparent;
+  color: #ffd7d7;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.litige-bande-btn:hover {
+  background: rgba(248, 113, 113, 0.18);
+}
+
+@media (max-width: 640px) {
+  .litige-bande {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .litige-bande-btn {
+    width: 100%;
+  }
+}
+
+/* --- la popup --- */
+.litige-card {
+  width: min(480px, calc(100vw - 32px));
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.litige-card h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  line-height: 1.2;
+}
+
+.litige-intro {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #b8c1cc;
+}
+
+.litige-card label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.litige-card textarea,
+.litige-card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e8ecf1;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.litige-card textarea:focus,
+.litige-card input:focus {
+  outline: 2px solid rgba(255, 149, 0, 0.45);
+  outline-offset: 1px;
+}
+
+.litige-erreur {
+  min-height: 18px;
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: #f87171;
+}
+
+.litige-envoyer {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.litige-note {
+  margin: 12px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #7d8794;
+  text-align: center;
+}

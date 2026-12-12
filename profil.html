@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="assets/flag-icons/css/flag-icons.min.css">
   <link rel="stylesheet" href="style.css?v=20261208b">
   <link rel="stylesheet" href="results-refonte.css?v=20261103a">
-  <link rel="stylesheet" href="profil.css?v=5">
+  <link rel="stylesheet" href="profil.css?v=6">
   <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
   <script src="supabase-init.js?v=2"></script>
   <script defer src="responsive.js?v=3"></script>
@@ -30,11 +30,47 @@
     <div class="profil-page" id="profil-page">
       <a class="profil-retour" id="profil-retour" href="results.html">← Retour</a>
 
+      <!-- Signaler un litige : le client nous contacte au sujet de CETTE personne.
+           Place juste sous le header, donc avant le contenu du profil et avant la
+           section « Toutes les notes ». Masque sur son propre profil. -->
+      <div id="litige-bande" class="litige-bande hidden">
+        <div class="litige-bande-texte">
+          <strong>Un problème avec cette personne ?</strong>
+          <span>Colis non reçu, paiement hors plateforme, comportement suspect : dites-le nous.</span>
+        </div>
+        <button type="button" class="litige-bande-btn" id="litige-ouvrir">En cas de litige, cliquez ici</button>
+      </div>
+
       <div id="profil-contenu" aria-live="polite">
         <div class="profil-chargement">Chargement du profil…</div>
       </div>
     </div>
   </main>
+
+  <!-- POPUP « SIGNALER UN PROBLEME » : c'est notre porte d'entree pour un litige.
+       Le signalement part dans `litiges` (table fermee) et nous est envoye par la
+       chaine d'alerte qui existe deja. -->
+  <div id="litige-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="litige-titre">
+    <div class="modal-card litige-card">
+      <button class="close-modal" id="litige-fermer" aria-label="Fermer">x</button>
+      <h2 id="litige-titre">Signaler un problème</h2>
+      <p class="litige-intro">Vous nous parlez de <strong id="litige-nom">cette personne</strong>.
+        Décrivez les faits : nous vous répondons, et nous contactons la personne concernée
+        avant de décider quoi que ce soit.</p>
+      <label for="litige-message">Ce qui s'est passé</label>
+      <textarea id="litige-message" rows="5" maxlength="4000"
+        placeholder="Colis non reçu, paiement demandé hors plateforme, menaces, fausses informations…"></textarea>
+      <label for="litige-contact">Votre contact (facultatif)</label>
+      <input id="litige-contact" type="text" maxlength="200"
+        placeholder="Téléphone ou email, pour vous répondre">
+      <p id="litige-erreur" class="litige-erreur"></p>
+      <button type="button" class="btn primary litige-envoyer" id="litige-envoyer">Envoyer le signalement</button>
+      <p class="litige-note">Ce message n'est lu que par l'équipe ColisConnect. Il n'apparaît jamais
+        sur le profil.</p>
+    </div>
+  </div>
+
+  <script defer src="signaler-litige.js?v=20261212a"></script>
 
   <script>
     // Retour contextuel : on revient a la page d'ou l'on vient (dashboard,
