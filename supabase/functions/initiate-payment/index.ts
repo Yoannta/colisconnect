@@ -154,11 +154,27 @@ Deno.serve(async (req: Request) => {
 
         const { data: reservation, error: resErr } = await supabase
             .from("reservations")
-            .select("id, user_id, offer_id, status, kg, total_amount, offers(price_per_kg, base_currency, origin, destination)")
+            .select("id, user_id, offer_id, status, kg, total_amount, special_offer_id, offers(price_per_kg, base_currency, origin, destination), special_offers(token)")
             .eq("id", reservationId)
             .maybeSingle();
         if (resErr) throw resErr;
         if (!reservation) return json({ error: "Reservation introuvable.", success: false });
+
+        // OU REVIENT LE CLIENT APRES AVOIR PAYE.
+        // Une reservation d'offre speciale ne doit pas renvoyer vers le chat : le
+        // client n'y a pas de conversation, il vient d'un lien nominatif. Il revient
+        // donc sur SA page, avec le jeton, ou l'etat « payé » s'affiche.
+        const jetonOffre = (() => {
+            const so = (reservation as any).special_offers;
+            if (!so) return null;
+            return (Array.isArray(so) ? so[0] : so)?.token || null;
+        })();
+        const urlRetour = jetonOffre
+            ? `https://yoannta.github.io/colisconnect/offre-speciale.html?t=${encodeURIComponent(String(jetonOffre))}`
+            : `https://yoannta.github.io/colisconnect/chat.html?payment=success&id=${reservationId}`;
+        const urlEchec = jetonOffre
+            ? `https://yoannta.github.io/colisconnect/offre-speciale.html?t=${encodeURIComponent(String(jetonOffre))}&paiement=echec`
+            : `https://yoannta.github.io/colisconnect/chat.html?payment=error&id=${reservationId}`;
 
         const resume = Array.isArray((reservation as any).offers)
             ? (reservation as any).offers[0]
@@ -238,8 +254,8 @@ Deno.serve(async (req: Request) => {
             idempotency_key: `cc-${reservationId}-${minorUnits}-${currencyOut}`,
             customer_email: user.email || undefined,
             customer_phone: phone || undefined,
-            success_url: `https://yoannta.github.io/colisconnect/chat.html?payment=success&id=${reservationId}`,
-            cancel_url: `https://yoannta.github.io/colisconnect/chat.html?payment=error&id=${reservationId}`,
+            success_url: urlRetour,
+            cancel_url: urlEchec,
             metadata: { reservationId: String(reservationId), commission: amount, currency: currencyOut },
         };
         // Carte : pas de payment_method -> page hebergee (3DS).
@@ -285,8 +301,8 @@ Deno.serve(async (req: Request) => {
                         country: countryCode,
                         ...(phone ? { phone } : {}),
                     },
-                    success_url: `https://yoannta.github.io/colisconnect/chat.html?payment=success&id=${reservationId}`,
-                    error_url: `https://yoannta.github.io/colisconnect/chat.html?payment=error&id=${reservationId}`,
+                    success_url: urlRetour,
+                    error_url: urlEchec,
                     metadata: { reservationId: String(reservationId) },
                 };
 
