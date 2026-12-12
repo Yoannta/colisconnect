@@ -2764,7 +2764,109 @@
         });
     }
 
+    // ---- Historique des prix spéciaux --------------------------------------
+    // Les liens sont des jetons stockés dans `special_offers` (RLS : on ne voit
+    // que les siens). Sans cette liste, une fois la popup de création fermée,
+    // le lien était perdu pour toujours.
+    function initSpecialOfferHistory() {
+        const modal = document.getElementById("special-offer-history-modal");
+        const openBtn = document.getElementById("special-offer-history-open");
+        const liste = document.getElementById("special-history-list");
+        if (!modal || !openBtn || !liste) return;
+
+        const esc = (s) => (window.CCCommon?.escapeHtml
+            ? window.CCCommon.escapeHtml(String(s == null ? "" : s))
+            : String(s == null ? "" : s));
+        const urlDe = (token) => new URL("offre-speciale.html?t=" + encodeURIComponent(token),
+            window.location.href).href;
+        const dateFr = (iso) => {
+            const d = new Date(iso);
+            return isNaN(d.getTime()) ? "" : d.toLocaleDateString("fr-FR");
+        };
+
+        const fermer = () => {
+            modal.hidden = true;
+            document.body.style.overflow = "";
+            try { openBtn.focus({ preventScroll: true }); } catch (e) { }
+        };
+        const ouvrir = () => {
+            modal.hidden = false;
+            document.body.style.overflow = "hidden";
+            charger();
+        };
+
+        const ligneHtml = (o) => {
+            const expiree = String(o.status || "") !== "active"
+                || (o.expires_at && new Date(o.expires_at).getTime() < Date.now());
+            const route = [o.origin, o.destination].filter(Boolean).join(" → ");
+            const prix = (Number(o.total_price || 0).toLocaleString("fr-FR") + " " + (o.currency || "")).trim();
+            return '<div class="special-history-row">'
+                + '<span class="special-history-badge ' + (expiree ? "is-expired" : "is-active") + '">'
+                + (expiree ? "Expiré" : "Actif") + '</span>'
+                + '<div class="special-history-main">'
+                + '<span class="special-history-route">' + esc(route) + '</span>'
+                + '<span class="special-history-date">créé le ' + esc(dateFr(o.created_at)) + '</span>'
+                + '</div>'
+                + '<span class="special-history-meta">'
+                + esc(Number(o.wanted_kg || 0) + " kg · " + prix) + '</span>'
+                + '<button type="button" class="btn secondary compact" data-copy-link="'
+                + esc(urlDe(o.token)) + '">Copier le lien</button>'
+                + '</div>';
+        };
+
+        async function charger() {
+            liste.innerHTML = '<p class="special-history-empty">Chargement…</p>';
+            if (!window.ccSupabase) {
+                liste.innerHTML = '<p class="special-history-empty">Connexion indisponible.</p>';
+                return;
+            }
+            try {
+                const { data, error } = await window.ccSupabase
+                    .from("special_offers")
+                    .select("id, token, origin, destination, wanted_kg, total_price, currency, status, expires_at, created_at")
+                    .order("created_at", { ascending: false })
+                    .limit(100);
+                if (error) throw error;
+                if (!data || !data.length) {
+                    // U21 : un état vide porte toujours une action.
+                    liste.innerHTML = '<div class="special-history-empty">'
+                        + '<p>Aucune offre spéciale pour le moment.</p>'
+                        + '<button type="button" class="btn primary compact" id="special-history-create">'
+                        + 'Créer un prix spécial</button></div>';
+                    document.getElementById("special-history-create")?.addEventListener("click", () => {
+                        fermer();
+                        document.getElementById("special-offer-open")?.click();
+                    });
+                    return;
+                }
+                liste.innerHTML = data.map(ligneHtml).join("");
+                liste.querySelectorAll("[data-copy-link]").forEach((b) => {
+                    b.addEventListener("click", async () => {
+                        const avant = b.textContent;
+                        try {
+                            await navigator.clipboard.writeText(b.dataset.copyLink);
+                            b.textContent = "Lien copié";
+                        } catch (e) {
+                            b.textContent = "Copie impossible";
+                        }
+                        setTimeout(() => { b.textContent = avant; }, 1800);
+                    });
+                });
+            } catch (e) {
+                console.error("[historique offres speciales] échec :", e);
+                liste.innerHTML = '<p class="special-history-empty">Impossible de charger l\'historique pour le moment.</p>';
+            }
+        }
+
+        openBtn.addEventListener("click", ouvrir);
+        modal.querySelectorAll("[data-history-close]").forEach((b) => b.addEventListener("click", fermer));
+        modal.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") { e.stopPropagation(); fermer(); }
+        });
+    }
+
     initSpecialOffer();
+    initSpecialOfferHistory();
 
     bootstrap().catch((error) => {
         console.error("Initialisation impossible:", error);

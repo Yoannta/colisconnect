@@ -18,7 +18,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,700;0,800;1,400;1,700;1,800&family=JetBrains+Mono:wght@400;500;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261209a">
+    <link rel="stylesheet" href="style.css?v=20261212a">
     <link rel="stylesheet" href="demand-modal.css?v=4">
     <!-- Drapeaux de la carte d'offre (comme sur la page des offres) -->
     <link rel="stylesheet" href="assets/flag-icons/css/flag-icons.min.css">
@@ -36,7 +36,7 @@
     <!-- Carte d'offre partagée (identique à la page des offres) -->
     <script defer src="offer-card.js?v=20261208b"></script>
     <script defer src="demand-modal.js?v=20261128d"></script>
-    <script defer src="dashboard.js?v=20261210a"></script>
+    <script defer src="dashboard.js?v=20261212a"></script>
     <script defer src="promo-accept.js?v=20261206a"></script>
 </head>
 
@@ -132,6 +132,11 @@
                         </button>
                         <p class="special-offer-hint">Pour un client que vous connaissez déjà, hors de la plateforme.
                             Votre offre publique garde son prix et ses kilos.</p>
+                        <!-- Historique : les liens déjà générés, avec leur état. Il n'existait
+                             aucun moyen de retrouver un lien une fois la popup fermée. -->
+                        <button type="button" class="btn secondary compact full-width" id="special-offer-history-open">
+                            Voir l'historique des prix spéciaux
+                        </button>
                     </div>
                 </article>
 
@@ -441,6 +446,27 @@
             <footer class="cc-modal-foot">
                 <button type="button" class="btn secondary" data-special-close>Annuler</button>
                 <button type="button" class="btn primary" id="special-offer-create">Créer l'offre spéciale</button>
+            </footer>
+        </div>
+    </div>
+
+    <!-- POPUP HISTORIQUE DES PRIX SPECIAUX : retrouver les liens deja generes -->
+    <div id="special-offer-history-modal" class="cc-modal" hidden>
+        <div class="cc-modal-overlay" data-history-close></div>
+        <div class="cc-modal-card" role="dialog" aria-modal="true" aria-labelledby="special-history-title" tabindex="-1">
+            <header class="cc-modal-head">
+                <h2 id="special-history-title">Historique des prix spéciaux</h2>
+                <button type="button" class="cc-icon-btn" data-history-close aria-label="Fermer">&times;</button>
+            </header>
+            <div class="cc-modal-body">
+                <p class="special-history-intro">Chaque lien mène à une offre nominative. Il expire 72 h après sa
+                    création et ne sert qu'une fois.</p>
+                <div id="special-history-list" class="special-history-list">
+                    <p class="special-history-empty">Chargement…</p>
+                </div>
+            </div>
+            <footer class="cc-modal-foot">
+                <button type="button" class="btn secondary" data-history-close>Fermer</button>
             </footer>
         </div>
     </div>
