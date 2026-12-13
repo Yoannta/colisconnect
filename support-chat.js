@@ -1,0 +1,227 @@
+/**
+ * support-chat.js — écrire à l'équipe depuis la page Messages.
+ *
+ * Une seule conversation de support par client (index unique en base). On réutilise
+ * l'allure de la fenêtre de chat normale (#support-panel), mais la conversation est
+ * celle avec l'équipe : pas de réservation, pas de paiement, pas d'anti-contact.
+ *
+ * Les données sont protégées par RLS : le client ne voit QUE sa conversation.
+ * L'équipe, elle, la lit depuis l'admin (même table, policy admin).
+ *
+ * Aucune écriture directe dans `support_messages` n'est faite ici sans passer par la
+ * table : c'est le seul endroit où le client écrit, et la policy vérifie que le fil
+ * lui appartient.
+ */
+(function () {
+    "use strict";
+
+    var el = function (id) { return document.getElementById(id); };
+    var etat = { user: null, thread: null, ouvert: false, timer: null };
+
+    function echappe(t) {
+        return String(t == null ? "" : t)
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function heure(iso) {
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return "";
+        return d.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function bd() { return window.ccSupabase; }
+
+    /* ---------- la ligne « Support » dans la colonne de gauche ---------- */
+    function peindreLigne(apercu, nonLus) {
+        var liste = el("support-list");
+        if (!liste) return;
+        liste.innerHTML = ''
+            + '<button type="button" class="chat-conv-item" id="support-open">'
+            + '  <div class="chat-conv-avatar">CC</div>'
+            + '  <div class="chat-conv-content">'
+            + '    <div class="chat-conv-top"><span class="chat-conv-name">Équipe ColisConnect</span>'
+            + (nonLus ? '<span class="chat-conv-badge">' + nonLus + '</span>' : '')
+            + '    </div>'
+            + '    <div class="chat-conv-preview">' + (apercu ? echappe(apercu) : "Écrivez-nous, nous répondons ici") + '</div>'
+            + '  </div>'
+            + '</button>';
+        var b = el("support-open");
+        if (b) b.addEventListener("click", ouvrir);
+    }
+
+    /* ---------- chargement ---------- */
+    function chargerThread() {
+        var sb = bd();
+        if (!sb || !etat.user) return Promise.resolve(null);
+        return sb.from("support_threads")
+            .select("id, source, statut, updated_at")
+            .eq("user_id", etat.user.id)
+            .eq("source", "support")
+            .maybeSingle()
+            .then(function (r) {
+                if (r.error) throw r.error;
+                etat.thread = r.data || null;
+                return etat.thread;
+            });
+    }
+
+    function chargerApercu() {
+        var sb = bd();
+        if (!sb || !etat.user) return Promise.resolve();
+        return sb.from("support_threads")
+            .select("id, updated_at")
+            .eq("user_id", etat.user.id)
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .then(function (r) {
+                var t = (r.data || [])[0];
+                if (!t) { peindreLigne("", 0); return; }
+                return sb.from("support_messages")
+                    .select("texte, auteur, created_at")
+                    .eq("thread_id", t.id)
+                    .order("created_at", { ascending: false })
+                    .limit(1)
+                    .then(function (m) {
+                        var dernier = (m.data || [])[0];
+                        peindreLigne(dernier ? (dernier.auteur === "equipe" ? "Équipe : " : "Vous : ") + dernier.texte : "", 0);
+                    });
+            })
+            .catch(function () { peindreLigne("", 0); });
+    }
+
+    /* ---------- affichage des messages ---------- */
+    function peindreMessages(messages) {
+        var zone = el("support-messages");
+        if (!zone) return;
+        if (!messages.length) {
+            zone.innerHTML = '<div class="support-vide">Écrivez-nous : un problème de colis, une question sur un '
+                + 'paiement, un litige. Nous lisons et nous répondons ici.</div>';
+            return;
+        }
+        zone.innerHTML = messages.map(function (m) {
+            var moi = m.auteur === "client";
+            return '<div class="support-msg ' + (moi ? "est-moi" : "est-equipe") + '">'
+                + '<div class="support-msg-texte">' + echappe(m.texte).replace(/\n/g, "<br>") + '</div>'
+                + '<div class="support-msg-heure">' + (moi ? "Vous" : "Équipe") + ' · ' + heure(m.created_at) + '</div>'
+                + '</div>';
+        }).join("");
+        zone.scrollTop = zone.scrollHeight;
+    }
+
+    function chargerMessages() {
+        var sb = bd();
+        if (!sb || !etat.thread) { peindreMessages([]); return Promise.resolve(); }
+        return sb.from("support_messages")
+            .select("id, auteur, texte, created_at")
+            .eq("thread_id", etat.thread.id)
+            .order("created_at", { ascending: true })
+            .then(function (r) {
+                if (r.error) throw r.error;
+                peindreMessages(r.data || []);
+            })
+            .catch(function () {
+                var zone = el("support-messages");
+                if (zone) zone.innerHTML = '<div class="support-vide">Impossible de charger la conversation. Rechargez la page.</div>';
+            });
+    }
+
+    /* ---------- ouvrir / fermer ---------- */
+    function ouvrir() {
+        var panneau = el("support-panel");
+        var chat = el("chat-panel");
+        if (!panneau) return;
+        if (chat) chat.classList.add("hidden");
+        panneau.classList.remove("hidden");
+        etat.ouvert = true;
+        chargerThread().then(chargerMessages).then(function () {
+            var champ = el("support-input");
+            if (champ) champ.focus();
+        });
+        if (etat.timer) clearInterval(etat.timer);
+        etat.timer = setInterval(function () {
+            if (etat.ouvert) chargerMessages();
+        }, 8000);
+    }
+
+    function fermer() {
+        var panneau = el("support-panel");
+        var chat = el("chat-panel");
+        if (panneau) panneau.classList.add("hidden");
+        if (chat) chat.classList.remove("hidden");
+        etat.ouvert = false;
+        if (etat.timer) { clearInterval(etat.timer); etat.timer = null; }
+        chargerApercu();
+    }
+
+    /* ---------- envoyer ---------- */
+    function envoyer(ev) {
+        if (ev) ev.preventDefault();
+        var champ = el("support-input");
+        var texte = champ ? String(champ.value || "").trim() : "";
+        var sb = bd();
+        if (!texte || !sb || !etat.user) return;
+        if (champ) champ.value = "";
+
+        var pret = etat.thread ? Promise.resolve(etat.thread)
+            : sb.from("support_threads")
+                .insert({ user_id: etat.user.id, source: "support", sujet: "Support client" })
+                .select("id, source, statut, updated_at")
+                .single()
+                .then(function (r) {
+                    if (r.error) throw r.error;
+                    etat.thread = r.data;
+                    return etat.thread;
+                });
+
+        pret.then(function (t) {
+            return sb.from("support_messages").insert({
+                thread_id: t.id,
+                auteur: "client",
+                auteur_id: etat.user.id,
+                texte: texte
+            });
+        }).then(function (r) {
+            if (r && r.error) throw r.error;
+            return sb.from("support_threads").update({ updated_at: new Date().toISOString() }).eq("id", etat.thread.id);
+        }).then(function () {
+            return chargerMessages();
+        }).catch(function (e) {
+            console.error("[support] envoi impossible :", e);
+            var zone = el("support-messages");
+            if (zone) {
+                zone.insertAdjacentHTML("beforeend",
+                    '<div class="support-erreur">Le message n\'est pas parti. Réessayez.</div>');
+            }
+            if (champ) champ.value = texte;
+        });
+    }
+
+    /* ---------- demarrage ---------- */
+    function demarrer() {
+        var sb = bd();
+        if (!sb) return;
+        sb.auth.getSession().then(function (r) {
+            var s = r && r.data && r.data.session;
+            if (!s || !s.user) return;             // pas connecté : pas de support
+            etat.user = s.user;
+            chargerApercu();
+
+            var retour = el("support-back-btn");
+            if (retour) retour.addEventListener("click", fermer);
+            var form = el("support-form");
+            if (form) form.addEventListener("submit", envoyer);
+
+            // Ouvrir une vraie conversation referme le support (les deux panneaux se
+            // disputent la même place).
+            var liste = el("conversations-list");
+            if (liste) liste.addEventListener("click", function () { if (etat.ouvert) fermer(); });
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", demarrer);
+    } else {
+        demarrer();
+    }
+})();

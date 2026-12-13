@@ -75,6 +75,17 @@
                 </div>
             </div>
 
+            <!-- SUPPORT : ecrire a l'equipe, et lire ses reponses, sans quitter le chat.
+                 Place AVANT « Conversations » : c'est la premiere chose qu'on voit. -->
+            <div class="chat-section-label">
+                <svg viewBox="0 0 24 24" fill="none" width="14" height="14" stroke="currentColor" stroke-width="2">
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                Support
+            </div>
+            <div id="support-list" class="chat-conv-list"></div>
+
             <div class="chat-section-label">
                 <svg viewBox="0 0 24 24" fill="none" width="14" height="14" stroke="currentColor" stroke-width="2">
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
@@ -185,6 +196,34 @@
 
             <form id="message-form" class="chat-input-bar">
                 <input id="message-input" type="text" placeholder="Écrire un message..." maxlength="1000"
+                    autocomplete="off">
+                <button type="submit" class="chat-send-btn" aria-label="Envoyer">
+                    <svg viewBox="0 0 24 24" fill="none" width="20" height="20" stroke="currentColor" stroke-width="2">
+                        <line x1="22" y1="2" x2="11" y2="13" />
+                        <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                    </svg>
+                </button>
+            </form>
+        </section>
+
+        <!-- FENETRE DU SUPPORT : la meme allure que le chat normal, mais une seule
+             conversation — celle avec l'equipe. -->
+        <section class="chat-panel hidden" id="support-panel">
+            <div class="chat-panel-header" id="support-panel-header">
+                <button class="chat-back-btn" id="support-back-btn" aria-label="Retour" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" width="20" height="20" stroke="currentColor" stroke-width="2">
+                        <path d="m15 18-6-6 6-6" />
+                    </svg>
+                </button>
+                <div class="chat-panel-avatar"><span>CC</span></div>
+                <div>
+                    <div class="chat-panel-contact-name">Équipe ColisConnect</div>
+                    <div class="chat-panel-contact-sub">Support — nous répondons ici</div>
+                </div>
+            </div>
+            <div id="support-messages" class="chat-messages-zone"></div>
+            <form id="support-form" class="chat-input-bar">
+                <input id="support-input" type="text" placeholder="Écrivez-nous…" maxlength="2000"
                     autocomplete="off">
                 <button type="submit" class="chat-send-btn" aria-label="Envoyer">
                     <svg viewBox="0 0 24 24" fill="none" width="20" height="20" stroke="currentColor" stroke-width="2">
@@ -410,6 +449,59 @@
     <!-- La modale de paiement des frais de mise en relation : un seul module,
          partage avec la page du lien nominatif (offre-speciale.html). -->
     <script src="paiement-commission.js?v=20261212a" defer></script>
+
+    <!-- SUPPORT : une seule conversation avec l'equipe, dans la meme page Messages.
+         Styles poses ici parce qu'ils ne servent qu'a ce panneau. -->
+    <style>
+        .support-msg {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            max-width: 78%;
+            margin: 0 0 12px;
+            padding: 10px 14px;
+            border-radius: 14px;
+            line-height: 1.5;
+            font-size: 14px;
+        }
+
+        .support-msg.est-moi {
+            margin-left: auto;
+            background: rgba(255, 149, 0, 0.16);
+            border: 1px solid rgba(255, 149, 0, 0.35);
+            color: #ffe7c7;
+        }
+
+        .support-msg.est-equipe {
+            margin-right: auto;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #e8ecf1;
+        }
+
+        .support-msg-heure {
+            font-size: 11px;
+            opacity: 0.65;
+        }
+
+        .support-vide {
+            margin: 24px auto;
+            max-width: 420px;
+            text-align: center;
+            font-size: 13.5px;
+            line-height: 1.6;
+            color: #9aa4b2;
+        }
+
+        .support-erreur {
+            margin: 10px 0;
+            text-align: center;
+            font-size: 12.5px;
+            color: #f87171;
+        }
+    </style>
+
+    <script src="support-chat.js?v=20261212a" defer></script>
 
 </body>
 
