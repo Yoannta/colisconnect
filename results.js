@@ -1974,6 +1974,7 @@
         const section = params.get("section");
         if (section === "demand") state.section = "demand";
         if (section === "cargo") { state.section = "cargo"; state.subSection = "cargo"; }
+        if (section === "traveler") { state.section = "traveler"; state.subSection = "traveler"; }
         syncSearchFields();
     }
 
