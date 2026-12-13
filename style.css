@@ -21513,3 +21513,17 @@ body.dashboard-page .cc-mode-hint {
 #support-panel.hidden {
     display: none;
 }
+
+/* Le chat cache sa zone de messages et sa barre de saisie tant que `body` n'a pas
+   `thread-open` — classe que chat.js gere pour SES conversations et qu'il remet a jour
+   seul. Le panneau du support ne peut donc pas en dependre : sans cette regle, les
+   messages existaient (visibles dans l'apercu, a l'exterieur) mais rien ne s'affichait
+   dedans. Specificite superieure : 1 id + 2 classes contre 1 classe. */
+body.chat-page #support-panel .chat-messages-zone,
+body.chat-page #support-panel .chat-input-bar {
+    display: flex;
+}
+
+body.chat-page #support-panel .chat-messages-zone {
+    flex-direction: column;
+}

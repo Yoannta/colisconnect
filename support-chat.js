@@ -16,7 +16,7 @@
     "use strict";
 
     var el = function (id) { return document.getElementById(id); };
-    var etat = { user: null, thread: null, ouvert: false, timer: null, chatAvaitThread: false };
+    var etat = { user: null, thread: null, ouvert: false, timer: null };
 
     function echappe(t) {
         return String(t == null ? "" : t)
@@ -154,12 +154,11 @@
         var panneau = el("support-panel");
         var chat = el("chat-panel");
         if (!panneau) return;
-        // `body.chat-page` cache .chat-messages-zone et .chat-input-bar tant que
-        // `thread-open` n'est pas pose (c'est chat.js qui le pose quand on ouvre une
-        // conversation). Sans cette classe : bulles invisibles ou hors cadre, et pas
-        // de champ de saisie. On la pose, et on retient l'etat pour le rendre en sortie.
-        etat.chatAvaitThread = document.body.classList.contains("thread-open");
-        document.body.classList.add("thread-open");
+        // Ne PAS toucher a `body.thread-open` : c'est l'etat de chat.js, qu'il remet a
+        // jour de son cote — il retirait donc la classe juste apres, et nos messages
+        // redevenaient invisibles (« dehors on voit les messages, dedans rien »).
+        // La visibilite de la zone et du champ est assuree par le CSS du panneau
+        // (#support-panel), pas par une classe du body.
         if (chat) chat.classList.add("hidden");
         panneau.classList.remove("hidden");
         etat.ouvert = true;
@@ -176,8 +175,6 @@
     function fermer() {
         var panneau = el("support-panel");
         var chat = el("chat-panel");
-        // Ne pas laisser la page en « fil ouvert » si c'etait le support qui l'avait pose.
-        if (!etat.chatAvaitThread) document.body.classList.remove("thread-open");
         if (panneau) panneau.classList.add("hidden");
         if (chat) chat.classList.remove("hidden");
         etat.ouvert = false;
