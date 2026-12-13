@@ -409,7 +409,7 @@
         }
         for (let index = 0; index < boxes.length; index += 1) {
             const box = boxes[index];
-            // « Que souhaitez-vous envoyer ? » est la question principale : on la demande.
+            // « Quel est l'objet à envoyer ? » est la question principale : on la demande.
             if (!getBoxName(box)) {
                 showError(`Indiquez ce que vous souhaitez envoyer (colis n°${index + 1}).`, box.querySelector(".cc-colis-nom"));
                 return false;
