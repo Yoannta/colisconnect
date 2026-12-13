@@ -21488,9 +21488,28 @@ body.dashboard-page .cc-mode-hint {
     min-width: 0;
     min-height: 0;
     overflow: hidden;
+    /* Repere pour les panneaux superposes (support) : ils prennent la cellule
+       entiere, quelle que soit la hauteur calculee, sans dependre d'un reflow. */
+    position: relative;
 }
 
 .chat-panel-slot > .chat-panel {
     flex: 1 1 auto;
     min-height: 0;
+}
+
+/* Le panneau du support se superpose au chat dans la MEME cellule : il occupe toute
+   la place, la zone de messages defile a l'interieur, et le champ de saisie reste
+   colle en bas. Le basculer en display:none/flex laissait la zone sans hauteur (les
+   messages debordaient dehors et le champ n'apparaissait qu'apres un reflow). */
+#support-panel {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+    z-index: 3;
+}
+
+#support-panel.hidden {
+    display: none;
 }
