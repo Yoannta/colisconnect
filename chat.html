@@ -24,7 +24,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
         rel="stylesheet">
     <!-- Design « Obsidian Luxe / Gold Light » : même feuille de style que results.html -->
-    <link rel="stylesheet" href="style.css?v=20261118b">
+    <link rel="stylesheet" href="style.css?v=20261213a">
 
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="supabase-init.js?v=2"></script>
@@ -84,7 +84,7 @@
                 </svg>
                 Support
             </div>
-            <div id="support-list" class="chat-conv-list"></div>
+            <div id="support-list" class="chat-support-list"></div>
 
             <div class="chat-section-label">
                 <svg viewBox="0 0 24 24" fill="none" width="14" height="14" stroke="currentColor" stroke-width="2">
@@ -95,6 +95,7 @@
             <div id="conversations-list" class="chat-conv-list"></div>
         </aside>
 
+        <div class="chat-panel-slot">
         <section class="chat-panel" id="chat-panel">
             <div class="chat-empty-state" id="chat-empty-state">
                 <div class="chat-empty-icon">
@@ -233,6 +234,7 @@
                 </button>
             </form>
         </section>
+        </div>
     </div>
 
     <!-- MODALE KILOS -->
@@ -451,57 +453,19 @@
     <script src="paiement-commission.js?v=20261212a" defer></script>
 
     <!-- SUPPORT : une seule conversation avec l'equipe, dans la meme page Messages.
-         Styles poses ici parce qu'ils ne servent qu'a ce panneau. -->
+         Aucune classe inventee ici : la ligne et les bulles reprennent EXACTEMENT les
+         classes du chat (.chat-conv-item / .conv-avatar / .chat-bubble-*), sinon en
+         theme sombre le texte tombe en noir sur noir. -->
     <style>
-        .support-msg {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            max-width: 78%;
-            margin: 0 0 12px;
-            padding: 10px 14px;
-            border-radius: 14px;
-            line-height: 1.5;
-            font-size: 14px;
-        }
-
-        .support-msg.est-moi {
-            margin-left: auto;
-            background: rgba(255, 149, 0, 0.16);
-            border: 1px solid rgba(255, 149, 0, 0.35);
-            color: #ffe7c7;
-        }
-
-        .support-msg.est-equipe {
-            margin-right: auto;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            color: #e8ecf1;
-        }
-
-        .support-msg-heure {
-            font-size: 11px;
-            opacity: 0.65;
-        }
-
-        .support-vide {
-            margin: 24px auto;
-            max-width: 420px;
-            text-align: center;
-            font-size: 13.5px;
-            line-height: 1.6;
-            color: #9aa4b2;
-        }
-
-        .support-erreur {
-            margin: 10px 0;
-            text-align: center;
-            font-size: 12.5px;
-            color: #f87171;
+        /* La liste du support ne prend pas flex:1 (contrairement a .chat-conv-list,
+           qui pousse « Conversations » vers le bas en laissant un grand vide). */
+        .chat-support-list {
+            flex: 0 0 auto;
+            padding: 4px 0;
         }
     </style>
 
-    <script src="support-chat.js?v=20261212a" defer></script>
+    <script src="support-chat.js?v=20261213a" defer></script>
 
 </body>
 

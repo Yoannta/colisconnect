@@ -24,6 +24,12 @@
             .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
+    function heureCourte(iso) {
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return "";
+        return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    }
+
     function heure(iso) {
         var d = new Date(iso);
         if (isNaN(d.getTime())) return "";
@@ -32,18 +38,26 @@
 
     function bd() { return window.ccSupabase; }
 
-    /* ---------- la ligne « Support » dans la colonne de gauche ---------- */
-    function peindreLigne(apercu, nonLus) {
+    /* ---------- la ligne « Support » dans la colonne de gauche ----------
+       Meme markup que `renderConversations()` de chat.js : .chat-conv-item,
+       .conv-avatar (la bulle aux initiales), .conv-info, .conv-top-row / .conv-name /
+       .conv-time, .conv-bottom-row / .conv-preview. Toute autre classe serait sans
+       style — donc invisible en theme sombre. */
+    function peindreLigne(apercu, nonLus, quand) {
         var liste = el("support-list");
         if (!liste) return;
         liste.innerHTML = ''
-            + '<button type="button" class="chat-conv-item" id="support-open">'
-            + '  <div class="chat-conv-avatar">CC</div>'
-            + '  <div class="chat-conv-content">'
-            + '    <div class="chat-conv-top"><span class="chat-conv-name">Équipe ColisConnect</span>'
-            + (nonLus ? '<span class="chat-conv-badge">' + nonLus + '</span>' : '')
+            + '<button class="chat-conv-item" id="support-open" type="button">'
+            + '  <div class="conv-avatar">CC</div>'
+            + '  <div class="conv-info">'
+            + '    <div class="conv-top-row">'
+            + '      <span class="conv-name">Équipe ColisConnect</span>'
+            + (quand ? '<span class="conv-time">' + echappe(quand) + '</span>' : '')
             + '    </div>'
-            + '    <div class="chat-conv-preview">' + (apercu ? echappe(apercu) : "Écrivez-nous, nous répondons ici") + '</div>'
+            + '    <div class="conv-bottom-row">'
+            + '      <span class="conv-preview">' + (apercu ? echappe(apercu) : "Écrivez-nous, nous répondons ici") + '</span>'
+            + (nonLus ? '<span class="conv-status-pill">' + echappe(String(nonLus)) + '</span>' : '')
+            + '    </div>'
             + '  </div>'
             + '</button>';
         var b = el("support-open");
@@ -84,27 +98,35 @@
                     .limit(1)
                     .then(function (m) {
                         var dernier = (m.data || [])[0];
-                        peindreLigne(dernier ? (dernier.auteur === "equipe" ? "Équipe : " : "Vous : ") + dernier.texte : "", 0);
+                        peindreLigne(
+                            dernier ? (dernier.auteur === "equipe" ? "Équipe : " : "Vous : ") + dernier.texte : "",
+                            0,
+                            dernier ? heureCourte(dernier.created_at) : "");
                     });
             })
             .catch(function () { peindreLigne("", 0); });
     }
 
-    /* ---------- affichage des messages ---------- */
+    /* ---------- affichage des messages ----------
+       Memes classes que `renderSingleMessage()` de chat.js : .chat-msg-row +
+       .chat-msg-left / .chat-msg-right, puis .chat-bubble-traveler / .chat-bubble-user
+       et .chat-msg-time. C'est ce qui donne la bulle arrondie et les couleurs du
+       theme (clair comme sombre). */
     function peindreMessages(messages) {
         var zone = el("support-messages");
         if (!zone) return;
         if (!messages.length) {
-            zone.innerHTML = '<div class="support-vide">Écrivez-nous : un problème de colis, une question sur un '
-                + 'paiement, un litige. Nous lisons et nous répondons ici.</div>';
+            zone.innerHTML = '<div class="chat-no-messages"><span>💬</span>Écrivez-nous : un problème de colis, '
+                + 'une question sur un paiement, un litige.<br><small>Nous lisons et nous répondons ici.</small></div>';
             return;
         }
         zone.innerHTML = messages.map(function (m) {
             var moi = m.auteur === "client";
-            return '<div class="support-msg ' + (moi ? "est-moi" : "est-equipe") + '">'
-                + '<div class="support-msg-texte">' + echappe(m.texte).replace(/\n/g, "<br>") + '</div>'
-                + '<div class="support-msg-heure">' + (moi ? "Vous" : "Équipe") + ' · ' + heure(m.created_at) + '</div>'
-                + '</div>';
+            return '<div class="chat-msg-row ' + (moi ? "chat-msg-right" : "chat-msg-left") + '">'
+                + '<div class="' + (moi ? "chat-bubble-user" : "chat-bubble-traveler") + '">'
+                + echappe(m.texte).replace(/\n/g, "<br>")
+                + (m.created_at ? '<span class="chat-msg-time">' + heureCourte(m.created_at) + '</span>' : '')
+                + '</div></div>';
         }).join("");
         zone.scrollTop = zone.scrollHeight;
     }
@@ -122,7 +144,8 @@
             })
             .catch(function () {
                 var zone = el("support-messages");
-                if (zone) zone.innerHTML = '<div class="support-vide">Impossible de charger la conversation. Rechargez la page.</div>';
+                if (zone) zone.innerHTML = '<div class="chat-no-messages"><span>⚠️</span>Impossible de charger la conversation.'
+                    + '<br><small>Rechargez la page.</small></div>';
             });
     }
 

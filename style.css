@@ -21477,3 +21477,20 @@ body.dashboard-page .cc-mode-hint {
     text-align: left;
     line-height: 1.5;
 }
+
+/* Cellule des panneaux du chat : la grille .chat-app-wrapper n'a que DEUX colonnes
+   (340px 1fr). Le panneau du support ne doit donc pas etre un 3e enfant — il prendrait
+   une nouvelle ligne, avec une hauteur nulle et un grand vide au-dessus. On empile les
+   deux panneaux dans cette cellule, un seul visible a la fois. */
+.chat-panel-slot {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.chat-panel-slot > .chat-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+}
