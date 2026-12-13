@@ -16,7 +16,7 @@
     "use strict";
 
     var el = function (id) { return document.getElementById(id); };
-    var etat = { user: null, thread: null, ouvert: false, timer: null };
+    var etat = { user: null, thread: null, threads: [], ouvert: false, timer: null };
 
     function echappe(t) {
         return String(t == null ? "" : t)
@@ -64,36 +64,41 @@
         if (b) b.addEventListener("click", ouvrir);
     }
 
-    /* ---------- chargement ---------- */
-    function chargerThread() {
+    /* ---------- chargement ----------
+       TOUS les fils du client, pas seulement « support » : quand il signale un litige,
+       le declencheur ouvre un fil « litige » avec le signalement deja redige. Ce fil
+       doit apparaitre dans SON chat (sinon : « sur la page admin la conversation est
+       la, mais chez moi je ne vois rien »). */
+    function chargerThreads() {
         var sb = bd();
-        if (!sb || !etat.user) return Promise.resolve(null);
+        if (!sb || !etat.user) return Promise.resolve([]);
         return sb.from("support_threads")
             .select("id, source, statut, updated_at")
             .eq("user_id", etat.user.id)
-            .eq("source", "support")
-            .maybeSingle()
+            .order("updated_at", { ascending: false })
             .then(function (r) {
                 if (r.error) throw r.error;
-                etat.thread = r.data || null;
-                return etat.thread;
+                etat.threads = r.data || [];
+                etat.thread = etat.threads.filter(function (t) { return t.source === "support"; })[0] || null;
+                return etat.threads;
             });
     }
 
     function chargerApercu() {
         var sb = bd();
         if (!sb || !etat.user) return Promise.resolve();
+        // L'apercu doit refleter le DERNIER message, tous fils confondus (un litige
+        // ouvert par le declencheur ne met pas `updated_at` a jour : on ne peut pas
+        // s'y fier).
         return sb.from("support_threads")
-            .select("id, updated_at")
+            .select("id")
             .eq("user_id", etat.user.id)
-            .order("updated_at", { ascending: false })
-            .limit(1)
             .then(function (r) {
-                var t = (r.data || [])[0];
-                if (!t) { peindreLigne("", 0); return; }
+                var ids = (r.data || []).map(function (t) { return t.id; });
+                if (!ids.length) { peindreLigne("", 0, ""); return; }
                 return sb.from("support_messages")
                     .select("texte, auteur, created_at")
-                    .eq("thread_id", t.id)
+                    .in("thread_id", ids)
                     .order("created_at", { ascending: false })
                     .limit(1)
                     .then(function (m) {
@@ -104,7 +109,7 @@
                             dernier ? heureCourte(dernier.created_at) : "");
                     });
             })
-            .catch(function () { peindreLigne("", 0); });
+            .catch(function () { peindreLigne("", 0, ""); });
     }
 
     /* ---------- affichage des messages ----------
@@ -133,10 +138,11 @@
 
     function chargerMessages() {
         var sb = bd();
-        if (!sb || !etat.thread) { peindreMessages([]); return Promise.resolve(); }
+        var ids = (etat.threads || []).map(function (t) { return t.id; });
+        if (!sb || !ids.length) { peindreMessages([]); return Promise.resolve(); }
         return sb.from("support_messages")
             .select("id, auteur, texte, created_at")
-            .eq("thread_id", etat.thread.id)
+            .in("thread_id", ids)
             .order("created_at", { ascending: true })
             .then(function (r) {
                 if (r.error) throw r.error;
@@ -162,13 +168,13 @@
         if (chat) chat.classList.add("hidden");
         panneau.classList.remove("hidden");
         etat.ouvert = true;
-        chargerThread().then(chargerMessages).then(function () {
+        chargerThreads().then(chargerMessages).then(function () {
             var champ = el("support-input");
             if (champ) champ.focus();
         });
         if (etat.timer) clearInterval(etat.timer);
         etat.timer = setInterval(function () {
-            if (etat.ouvert) chargerMessages();
+            if (etat.ouvert) chargerThreads().then(chargerMessages);
         }, 8000);
     }
 
@@ -199,6 +205,7 @@
                 .then(function (r) {
                     if (r.error) throw r.error;
                     etat.thread = r.data;
+                    etat.threads = (etat.threads || []).concat([r.data]);
                     return etat.thread;
                 });
 
