@@ -1393,9 +1393,15 @@
                 let query = window.ccSupabase.from('profiles').select('*');
 
                 if (q) {
-                    // Recherche flexible sur Nom (contient) ou Email (contient)
-                    // Note: 'id' est un UUID, on ne peut pas utiliser 'ilike' dessus directement sans cast
-                    query = query.or(`full_name.ilike.%${q}%,email.ilike.%${q}%`);
+                    // Recherche flexible : Nom (contient), Email (contient), et ID.
+                    // L'ID est un UUID : « ilike » ne s'applique pas dessus, mais
+                    // `id.eq.<uuid>` fonctionne. Sans ca, un id copie depuis un
+                    // signalement de litige ne rendait AUCUN resultat (13/12).
+                    const terme = String(q).trim();
+                    const estUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(terme);
+                    query = estUuid
+                        ? query.or(`id.eq.${terme},full_name.ilike.%${terme}%,email.ilike.%${terme}%`)
+                        : query.or(`full_name.ilike.%${terme}%,email.ilike.%${terme}%`);
                 }
 
                 const { data, error } = await query.order('created_at', { ascending: false });

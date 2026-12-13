@@ -324,6 +324,7 @@
 <td>${escapeHtml(activity)}</td>
 <td><div class="admin-actions">
 ${verifyBtn}
+<button class="btn primary sm" data-user-contact="${escapeHtml(u.id)}" data-user-name="${escapeHtml(u.fullName || u.full_name || "Utilisateur")}">Contacter</button>
 <button class="btn ghost sm" data-user-toggle="${escapeHtml(u.id)}" data-target-active="${active ? 0 : 1}">${active ? "Suspendre" : "Activer"}</button>
 <button class="btn ghost sm" data-user-role="${escapeHtml(u.id)}" data-target-role="${role === "admin" ? "user" : "admin"}">${role === "admin" ? "Retirer admin" : "Rendre admin"}</button>
 <button class="btn ghost sm" data-user-logout="${escapeHtml(u.id)}">Forcer logout</button>

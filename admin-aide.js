@@ -183,6 +183,75 @@
         });
     }
 
+
+    /* ---------- « Contacter » depuis la liste des utilisateurs ----------
+       Le bouton vit dans le tableau des utilisateurs (admin.js) et porte
+       data-user-contact="<id>". Ici on ouvre la MEME conversation que la section
+       « Aide utilisateurs » : on retrouve le fil de la personne, on le cree s'il
+       n'existe pas, et tout ce qu'on ecrit arrive chez elle dans son chat Support. */
+    function ouvrirPour(userId, nom) {
+        if (!userId) return;
+        // On affiche la section NOUS-MEMES au lieu de compter sur le gestionnaire de
+        // menu d'admin.js : s'il n'a pas l'etat attendu, le clic ne faisait rien et la
+        // conversation restait dans une section cachee (lecon des bugs du support :
+        // ne pas dependre de l'etat d'un autre module).
+        var section = el("section-aide");
+        if (section) {
+            document.querySelectorAll(".content-section").forEach(function (x) { x.classList.remove("active"); });
+            section.classList.add("active");
+            document.querySelectorAll(".side-link").forEach(function (x) { x.classList.remove("active"); });
+            var lien = document.querySelector('.side-link[data-section="aide"]');
+            if (lien) lien.classList.add("active");
+        }
+
+        var carte = el("admin-aide-conversation-card");
+        var titre = el("admin-aide-titre");
+        if (titre) titre.textContent = (nom || "Utilisateur") + " — message de l'equipe";
+        if (carte) {
+            carte.classList.remove("hidden");
+            setTimeout(function () { carte.scrollIntoView({ behavior: "smooth", block: "start" }); }, 120);
+        }
+        var zone = el("admin-aide-messages");
+        if (zone) zone.innerHTML = '<p class="admin-empty">Ouverture…</p>';
+
+        var ligne = etat.lignes.filter(function (l) { return String(l.user_id) === String(userId); })[0];
+        if (ligne) { etat.fil = ligne; chargerMessages(ligne.thread_id); return; }
+
+        // On cherche D'ABORD le fil existant : l'index unique (un seul fil « support »
+        // par personne) faisait echouer un insert aveugle quand la conversation
+        // existait deja — le bouton affichait « impossible d'ouvrir » alors qu'il
+        // suffisait de reprendre le fil. Defaut trouve par le banc Playwright.
+        bd().from("support_threads")
+            .select("id, user_id, source")
+            .eq("user_id", userId)
+            .eq("source", "support")
+            .maybeSingle()
+            .then(function (r) {
+                if (r.error) throw r.error;
+                if (r.data) return r.data;
+                return bd().from("support_threads")
+                    .insert({ user_id: userId, source: "support", sujet: "Message de l'equipe" })
+                    .select("id, user_id, source, statut, updated_at")
+                    .maybeSingle()
+                    .then(function (r2) {
+                        if (r2.error) throw r2.error;
+                        if (!r2.data) throw new Error("fil non cree");
+                        return r2.data;
+                    });
+            })
+            .then(function (fil) {
+                etat.fil = { thread_id: fil.id, user_id: userId, nom: nom || "", source: "support" };
+                chargerMessages(fil.id);
+                chargerListe();
+            })
+            .catch(function (e) {
+                console.error("[aide] ouverture impossible :", e);
+                if (zone) zone.innerHTML = '<p class="admin-empty">Impossible d\'ouvrir la conversation avec cette personne.</p>';
+            });
+    }
+
+    window.CCAide = { ouvrirPour: ouvrirPour };
+
     /* ---------- branchement ---------- */
     function demarrer() {
         if (!bd()) return;
@@ -204,6 +273,13 @@
         });
 
         // Au cas où la section est déjà ouverte au chargement.
+        document.addEventListener("click", function (ev) {
+            var b = ev.target && ev.target.closest ? ev.target.closest("[data-user-contact]") : null;
+            if (!b) return;
+            ev.preventDefault();
+            ouvrirPour(b.getAttribute("data-user-contact"), b.getAttribute("data-user-name"));
+        });
+
         var section = el("section-aide");
         if (section && section.classList.contains("active")) chargerListe();
     }
