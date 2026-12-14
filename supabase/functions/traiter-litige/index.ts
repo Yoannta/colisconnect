@@ -17,18 +17,18 @@ const CORS = {
 const DELAI = 4;
 
 function accusation(nomSignaleur: string, motif: string, reference: string) {
+  // Repli (modele indisponible) : on ne colle JAMAIS le motif dans « vous accuse d'avoir
+  // fait : ... » — on le cite entre guillemets, ce qui reste correct meme mal ecrit.
   return [
-    `Le client ${nomSignaleur} vous accuse d'avoir fait : ${motif}`,
+    `Le client ${nomSignaleur} a signale un litige a votre sujet.`,
     "",
-    `Veuillez nous faire part de votre version des faits dans un delai maximal de ${DELAI} jours`,
-    "apres ce message.",
+    `Motif indique par le client : « ${motif} »`,
     "",
-    "Si nous n'avons pas de reponse dans ce delai, votre compte sera suspendu et vous serez",
-    "fiche comme personne a risque sur la plateforme, jusqu'a ce que vous prouviez votre",
-    "innocence.",
+    `Veuillez nous faire part de votre version des faits dans un delai maximal de ${DELAI} jours.`,
+    "Sans reponse de votre part, votre compte sera suspendu et vous serez fiche comme",
+    "personne a risque sur la plateforme, jusqu'a ce que vous prouviez votre innocence.",
     "",
     `Reference du litige : ${reference}`,
-    "",
     "L'equipe ColisConnect",
   ].join("\n");
 }
@@ -57,6 +57,60 @@ async function filDe(admin: any, userId: string, litigeId?: number): Promise<num
     .insert({ user_id: userId, source: "support", sujet: "Litige" }).select("id").maybeSingle();
   if (error) throw error;
   return cree!.id;
+}
+
+
+// ————— rédaction par le modèle —————
+// Le motif saisi par le client est brut (« il a voler mon colis »). On demande au modèle
+// de le REFORMULER en phrase correcte et neutre, sans ajouter de fait. En cas d'échec
+// (clé absente, panne, réponse vide), on retombe sur un texte propre qui CITE le motif
+// au lieu de le coller dans une phrase : c'est moins fluide, jamais fautif.
+const CONSIGNE = [
+  "Tu es l'équipe ColisConnect (plateforme d'envoi de colis). Tu rédiges le message",
+  "officiel adressé à une personne accusée dans un litige.",
+  "Règles: vouvoiement, ton calme et professionnel, une seule voix.",
+  "Commence exactement par « Le client <NOM> vous accuse ... » en reformulant le motif",
+  "en deux phrases maximum, correctes et neutres. N'ajoute AUCUN fait ni détail que le",
+  "client n'a pas écrit. Ne recopie pas ses fautes; ne l'insulte pas. Si le motif est",
+  "vague, reste général.",
+  "Puis demande sa version des faits sous 4 jours maximum.",
+  "Puis indique que sans réponse le compte sera suspendu et la personne fichée comme",
+  "personne à risque sur la plateforme, jusqu'à ce qu'elle prouve son innocence.",
+  "Termine par « Référence du litige : <REF> » puis « L'équipe ColisConnect ».",
+  "110 mots maximum, pas de titre, pas de liste, pas d'émoji.",
+  "Réponds uniquement par le texte du message.",
+].join(" ");
+
+async function rediger(admin: any, nomSignaleur: string, motif: string, reference: string) {
+  const repli = accusation(nomSignaleur, motif, reference);
+  const { data: conf } = await admin.from("config_ia").select("*").eq("actif", true).maybeSingle();
+  if (!conf?.cle) return { texte: repli, par: "gabarit" };
+  try {
+    const r = await fetch(conf.api_url || "https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${conf.cle}` },
+      body: JSON.stringify({
+        model: conf.modele || "deepseek-chat",
+        temperature: 0.3,
+        max_tokens: 400,
+        messages: [
+          { role: "system", content: conf.consigne || CONSIGNE },
+          { role: "user", content:
+              `NOM du client qui signale : ${nomSignaleur}\n` +
+              `MOTIF écrit par le client (fautes comprises) : ${motif}\n` +
+              `REFERENCE : ${reference}` },
+        ],
+      }),
+    });
+    const brut = await r.text();
+    if (!r.ok) return { texte: repli, par: "gabarit (modele indisponible)" };
+    const j = JSON.parse(brut);
+    const t = String(j?.choices?.[0]?.message?.content || "").trim();
+    if (t.length < 80) return { texte: repli, par: "gabarit (reponse vide)" };
+    return { texte: t, par: "deepseek" };
+  } catch (_e) {
+    return { texte: repli, par: "gabarit (erreur)" };
+  }
 }
 
 Deno.serve(async (req) => {
@@ -110,7 +164,8 @@ Deno.serve(async (req) => {
     }
 
     const reference = `LIT-${String(litige.id).padStart(5, "0")}`;
-    const texte = accusation(nomSignaleur, litige.message || "", reference);
+    const redige = await rediger(admin, nomSignaleur, litige.message || "", reference);
+    const texte = redige.texte;
     const sujet = "ColisConnect — un litige vous concerne";
 
     const filCible = await filDe(admin, litige.cible_id, litige.id);
@@ -155,6 +210,7 @@ Deno.serve(async (req) => {
       mail: { a_envoyer: Boolean(mailCible), destinataire: mailCible || null, sujet,
               trace_id: trace?.id ?? null },
       message: texte,
+      redige_par: redige.par,
     });
   } catch (e) {
     console.error("traiter-litige:", e);

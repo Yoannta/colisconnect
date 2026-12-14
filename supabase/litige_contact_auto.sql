@@ -77,3 +77,22 @@ create trigger trg_litige_contact_auto after insert on public.litiges
 alter table public.litiges drop constraint if exists litiges_statut_check;
 alter table public.litiges add constraint litiges_statut_check
   check (statut = any (array['nouveau','en_cours','contacte','traite','rejete','retire']));
+
+-- =========================================================
+-- REDACTION PAR LE MODELE (DeepSeek) : cle + consigne en base
+-- ---------------------------------------------------------
+-- La cle n'est lisible que par le service role (aucune policy). La consigne vit ici
+-- pour pouvoir etre ajustee sans redeployer la fonction.
+create table if not exists public.config_ia (
+  id bigserial primary key,
+  fournisseur text not null default 'deepseek',
+  api_url text not null default 'https://api.deepseek.com/chat/completions',
+  modele text not null default 'deepseek-chat',
+  cle text not null,
+  consigne text,
+  actif boolean not null default true,
+  maj_le timestamptz not null default now()
+);
+alter table public.config_ia enable row level security;
+
+-- RETOUR ARRIERE : drop table public.config_ia;
