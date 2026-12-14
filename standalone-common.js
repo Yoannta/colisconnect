@@ -1249,12 +1249,45 @@
                 if (threadIds.length) {
                     const { data: msgs } = await window.ccSupabase
                         .from('chat_messages')
-                        .select('thread_id,text,created_at')
+                        .select('thread_id,text,created_at,sender_user_id,sender_type')
                         .in('thread_id', threadIds)
                         .order('created_at', { ascending: false })
                         .limit(300);
                     (msgs || []).forEach((m) => {
                         if (!lastByThread[m.thread_id]) lastByThread[m.thread_id] = m;
+                    });
+                }
+
+                // « Lu jusqu'ici » (pastille de messages non lus) : une requete pour tous les fils.
+                const vusParFil = {};
+                if (threadIds.length) {
+                    const { data: lectures } = await window.ccSupabase
+                        .from('lectures_messages')
+                        .select('conversation_id,vu_le')
+                        .eq('user_id', state.user?.id)
+                        .eq('canal', 'chat')
+                        .in('conversation_id', threadIds.map(String));
+                    (lectures || []).forEach((l) => { vusParFil[String(l.conversation_id)] = l.vu_le; });
+                }
+
+                // Comptage des non-lus : messages de l'AUTRE participant arrives apres ma
+                // derniere ouverture. Une requete bornee (300 derniers) suffit pour une liste.
+                const nonLusParFil = {};
+                if (threadIds.length) {
+                    const { data: recents } = await window.ccSupabase
+                        .from('chat_messages')
+                        .select('thread_id,sender_user_id,sender_type,created_at')
+                        .in('thread_id', threadIds)
+                        .order('created_at', { ascending: false })
+                        .limit(300);
+                    const moi = String(state.user?.id || '');
+                    (recents || []).forEach((m) => {
+                        const auteur = String(m.sender_user_id || '');
+                        if (auteur && auteur === moi) return;               // mon propre message
+                        if ((m.sender_type || '') === 'system') return;      // message systeme
+                        const vu = vusParFil[String(m.thread_id)];
+                        if (vu && new Date(m.created_at) <= new Date(vu)) return;
+                        nonLusParFil[m.thread_id] = (nonLusParFil[m.thread_id] || 0) + 1;
                     });
                 }
 
@@ -1279,6 +1312,8 @@
                         offerOwnerId: t.offer_owner_id,
                         kind: offerObj ? "offer" : (resObj ? "reservation" : "request"),
                         preview: String(lastMsg?.text || "").slice(0, 140),
+                        nonLus: nonLusParFil[t.id] || 0,
+                        vuJusqua: vusParFil[String(t.id)] || null,
                         lastMessageAt: lastMsg?.created_at || t.last_message_at || t.created_at,
                         isOfferOwner: isOwner,
                         travelerName: otherPerson?.full_name || (isOwner ? "Client" : "Voyageur"),

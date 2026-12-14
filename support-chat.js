@@ -56,7 +56,7 @@
             + '    </div>'
             + '    <div class="conv-bottom-row">'
             + '      <span class="conv-preview">' + (apercu ? echappe(apercu) : "Écrivez-nous, nous répondons ici") + '</span>'
-            + (nonLus ? '<span class="conv-status-pill">' + echappe(String(nonLus)) + '</span>' : '')
+            + (nonLus ? '<span class="conv-non-lus" title="Messages non lus">' + echappe(String(nonLus)) + '</span>' : '')
             + '    </div>'
             + '  </div>'
             + '</button>';
@@ -84,6 +84,37 @@
             });
     }
 
+    /* ---------- non lus ----------
+       On lit la derniere ouverture (`lectures_messages`, canal 'support') et on compte les
+       messages d'equipe arrives depuis. En base, pas dans le navigateur : ouvrir sur le
+       telephone ne fait pas re-apparaitre la pastille sur le PC. */
+    function marquerSupportLu() {
+        var sb = bd();
+        if (!sb || !etat.user) return Promise.resolve();
+        return sb.from("lectures_messages")
+            .upsert({ user_id: etat.user.id, canal: "support", conversation_id: "support",
+                      vu_le: new Date().toISOString() },
+                    { onConflict: "user_id,canal,conversation_id" })
+            .then(function () {}, function () {});
+    }
+
+    function compterNonLusSupport(ids) {
+        var sb = bd();
+        if (!sb || !etat.user || !ids || !ids.length) return Promise.resolve(0);
+        return sb.from("lectures_messages")
+            .select("vu_le")
+            .eq("user_id", etat.user.id)
+            .eq("canal", "support")
+            .maybeSingle()
+            .then(function (r) {
+                var vu = r && r.data && r.data.vu_le;
+                var q = sb.from("support_messages").select("id", { count: "exact", head: true })
+                    .in("thread_id", ids).eq("auteur", "equipe");
+                if (vu) q = q.gt("created_at", vu);
+                return q.then(function (c) { return (c && c.count) || 0; }, function () { return 0; });
+            }, function () { return 0; });
+    }
+
     function chargerApercu() {
         var sb = bd();
         if (!sb || !etat.user) return Promise.resolve();
@@ -103,10 +134,12 @@
                     .limit(1)
                     .then(function (m) {
                         var dernier = (m.data || [])[0];
-                        peindreLigne(
-                            dernier ? (dernier.auteur === "equipe" ? "Équipe : " : "Vous : ") + dernier.texte : "",
-                            0,
-                            dernier ? heureCourte(dernier.created_at) : "");
+                        return compterNonLusSupport(ids).then(function (n) {
+                            peindreLigne(
+                                dernier ? (dernier.auteur === "equipe" ? "Équipe : " : "Vous : ") + dernier.texte : "",
+                                etat.ouvert ? 0 : n,
+                                dernier ? heureCourte(dernier.created_at) : "");
+                        });
                     });
             })
             .catch(function () { peindreLigne("", 0, ""); });
@@ -176,13 +209,14 @@
         if (chat) chat.classList.add("hidden");
         panneau.classList.remove("hidden");
         etat.ouvert = true;
-        chargerThreads().then(chargerMessages).then(function () {
+        chargerThreads().then(chargerMessages).then(marquerSupportLu).then(function () {
             var champ = el("support-input");
             if (champ) champ.focus();
         });
         if (etat.timer) clearInterval(etat.timer);
         etat.timer = setInterval(function () {
-            if (etat.ouvert) chargerThreads().then(chargerMessages);
+            if (etat.ouvert) chargerThreads().then(chargerMessages).then(marquerSupportLu);
+            else chargerApercu();
         }, 8000);
     }
 

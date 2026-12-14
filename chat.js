@@ -245,6 +245,9 @@
         <div class="conv-bottom-row">
             <span class="conv-preview">${preview}</span>
             ${statusLabel ? `<span class="conv-status-pill">${window.CCCommon.escapeHtml(statusLabel)}</span>` : ""}
+            ${(thread.nonLus && thread.id !== state.activeThreadId)
+                ? `<span class="conv-non-lus" title="Messages non lus">${Number(thread.nonLus) > 99 ? "99+" : window.CCCommon.escapeHtml(String(thread.nonLus))}</span>`
+                : ""}
         </div>
     </div>
 </button>`;
@@ -940,6 +943,8 @@
             const messages = await window.CCCommon.api(`/api/conversations/${encodeURIComponent(threadId)}/messages`);
             if (String(state.activeThreadId) !== String(threadId)) return; // le fil a change entre-temps
             renderMessages(messages);
+            // le fil est lu : la pastille rouge disparait et ne revient qu'au prochain message
+            await marquerFilLu(threadId);
         } catch (error) {
             if (String(state.activeThreadId) !== String(threadId)) return;
             if (els.messagesList) {
@@ -1008,6 +1013,19 @@
     // On charge la liste PUIS on ouvre CE fil : sans ce traitement, ?id= etait
     // ignore par l'amorcage et on retombait sur la liste des messages (bug
     // signale par Yoyo le 2026-10-13).
+    // Marquer une conversation comme lue jusqu'a maintenant (pastille rouge).
+    async function marquerFilLu(threadId) {
+        if (!threadId || !window.ccSupabase || !state.userId) return;
+        try {
+            await window.ccSupabase.from("lectures_messages").upsert({
+                user_id: state.userId, canal: "chat", conversation_id: String(threadId),
+                vu_le: new Date().toISOString()
+            }, { onConflict: "user_id,canal,conversation_id" });
+            const t = state.conversations.find(x => String(x.id) === String(threadId));
+            if (t) t.nonLus = 0;
+        } catch (e) { console.warn("marquage lu:", e); }
+    }
+
     async function openThreadFromUrl(threadId) {
         if (!threadId) return;
         await loadConversations();

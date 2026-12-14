@@ -13784,6 +13784,57 @@ body.chat-page .conv-status-pill {
     background: rgba(255, 179, 71, 0.14);
     color: #ffca63;
 }
+/* ---------- pastille « messages non lus » (chat.html) ----------
+   Dessin de Yoyo : un rond rouge sur la ligne de conversation, a droite du texte.
+   Il porte le NOMBRE de messages recus que le client n'a pas encore ouverts, et
+   disparait des qu'il ouvre la conversation. Meme place la ligne du support
+   (Equipe ColisConnect) que pour chaque voyageur. */
+body.chat-page .conv-non-lus {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    margin-left: 8px;
+    border-radius: 999px;
+    background: #e5484d;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    flex: 0 0 auto;
+    box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.18);
+}
+
+body.chat-page.light .conv-non-lus {
+    background: #d93025;
+    color: #fff;
+}
+
+body.chat-page .chat-conv-item {
+    position: relative;
+}
+
+body.chat-page .conv-bottom-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+}
+
+body.chat-page .conv-preview {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body.chat-page .conv-status-pill {
+    flex: 0 0 auto;
+}
+
 body.chat-page .chat-conv-item .status-voyageur-paye + .conv-info .conv-status-pill {
     background: rgba(217, 102, 63, 0.16);
     color: #f0a184;
