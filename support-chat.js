@@ -167,6 +167,13 @@
                 bouton = '<button type="button" class="chat-bubble-action" data-retirer-plainte="'
                     + echappe(m.action_ref) + '">Retirer ma plainte</button>';
             }
+            // « Porter plainte en retour » : meme bouton, ouvre le formulaire de
+            // signalement (raison + contact facultatif) contre celui qui a signale.
+            if (m.action === "porter_plainte" && m.action_cible) {
+                bouton = '<button type="button" class="chat-bubble-action" data-porter-plainte="'
+                    + echappe(m.action_cible) + '" data-litige="' + echappe(m.action_ref || "") + '">'
+                    + 'Porter plainte en retour</button>';
+            }
             return '<div class="chat-msg-row ' + (moi ? "chat-msg-right" : "chat-msg-left") + '">'
                 + '<div class="' + (moi ? "chat-bubble-user" : "chat-bubble-traveler") + '">'
                 + echappe(m.texte).replace(/\n/g, "<br>")
@@ -182,7 +189,7 @@
         var ids = (etat.threads || []).map(function (t) { return t.id; });
         if (!sb || !ids.length) { peindreMessages([]); return Promise.resolve(); }
         return sb.from("support_messages")
-            .select("id, auteur, texte, created_at, action, action_ref")
+            .select("id, auteur, texte, created_at, action, action_ref, action_cible")
             .in("thread_id", ids)
             .order("created_at", { ascending: true })
             .then(function (r) {
@@ -228,6 +235,93 @@
         etat.ouvert = false;
         if (etat.timer) { clearInterval(etat.timer); etat.timer = null; }
         chargerApercu();
+    }
+
+    /* ---------- popup de litige (retrait de plainte / plainte en retour) ----------
+       Meme principe que la popup du profil : un texte a remplir, un contact
+       facultatif, une erreur, un bouton. Le mode change le titre et ce qui part. */
+    var modale = null;
+
+    function modalEl(x) { return document.getElementById(x); }
+
+    function modalErreur(t) { var z = modalEl("cc-litige-erreur"); if (z) z.textContent = t || ""; }
+
+    function fermerModale() {
+        var m = modalEl("cc-litige-modal");
+        if (m) m.classList.add("hidden");
+        modale = null;
+    }
+
+    function ouvrirModale(mode, ref, cible, nom) {
+        modale = { mode: mode, ref: ref || "", cible: cible || "", nom: nom || "cette personne" };
+        modalErreur("");
+        var titre = modalEl("cc-litige-titre");
+        var intro = modalEl("cc-litige-intro");
+        var label = modalEl("cc-litige-label");
+        var contact = modalEl("cc-litige-contact-bloc");
+        var bouton = modalEl("cc-litige-valider");
+        var message = modalEl("cc-litige-message");
+
+        if (mode === "retrait") {
+            if (titre) titre.textContent = "Retirer ma plainte";
+            if (intro) intro.textContent = "Vous allez retirer votre plainte. Dites-nous en quelques mots pourquoi : cela reste dans le dossier.";
+            if (label) label.textContent = "Pourquoi retirez-vous votre plainte ?";
+            if (contact) contact.classList.add("hidden");
+            if (bouton) bouton.textContent = "Retirer ma plainte";
+        } else {
+            if (titre) titre.textContent = "Porter plainte en retour";
+            if (intro) intro.innerHTML = "Vous signalez <strong>" + echappe(modale.nom)
+                + "</strong>. Décrivez les faits : nous vous répondons, et nous contactons la personne avant de décider quoi que ce soit.";
+            if (label) label.textContent = "Ce qui s'est passé";
+            if (contact) contact.classList.remove("hidden");
+            if (bouton) bouton.textContent = "Envoyer le signalement";
+        }
+        if (message) message.value = "";
+        var champContact = modalEl("cc-litige-contact");
+        if (champContact) champContact.value = "";
+        var m = modalEl("cc-litige-modal");
+        if (m) m.classList.remove("hidden");
+        if (message) message.focus();
+    }
+
+    function envoyerModale() {
+        if (!modale) return;
+        var message = (modalEl("cc-litige-message") || {}).value || "";
+        var contact = (modalEl("cc-litige-contact") || {}).value || "";
+        var bouton = modalEl("cc-litige-valider");
+        if (message.trim().length < 10) {
+            modalErreur("Expliquez en quelques mots ce qui s'est passé (au moins 10 caractères).");
+            return;
+        }
+        modalErreur("");
+        var texteBouton = bouton ? bouton.textContent : "";
+        if (bouton) { bouton.disabled = true; bouton.textContent = "Envoi…"; }
+        var mode = modale.mode, ref = modale.ref, cible = modale.cible, nom = modale.nom;
+
+        var sb = bd();
+        (sb ? sb.auth.getSession() : Promise.resolve(null)).then(function (r) {
+            var s = r && r.data && r.data.session;
+            var url = "https://cftijcrpawnjmmpkigei.supabase.co/functions/v1/"
+                + (mode === "retrait" ? "retirer-plainte" : "signaler-litige");
+            var corps = mode === "retrait"
+                ? { litige_id: Number(ref), raison: message.trim() }
+                : { cible_id: cible, cible_nom: nom, message: message.trim(), contact: contact.trim() };
+            var entetes = { "Content-Type": "application/json" };
+            if (s && s.access_token) entetes.Authorization = "Bearer " + s.access_token;
+            return fetch(url, { method: "POST", headers: entetes, body: JSON.stringify(corps) })
+                .then(function (rep) { return rep.json().then(function (j) { return { ok: rep.ok, corps: j }; }); });
+        }).then(function (res) {
+            if (bouton) { bouton.disabled = false; bouton.textContent = texteBouton; }
+            if (!res || !res.ok || !res.corps || !res.corps.success) {
+                modalErreur((res && res.corps && (res.corps.erreur || res.corps.error)) || "L'envoi a échoué. Réessayez.");
+                return;
+            }
+            fermerModale();
+            chargerThreads().then(chargerMessages).then(chargerApercu);
+        }).catch(function () {
+            if (bouton) { bouton.disabled = false; bouton.textContent = texteBouton; }
+            modalErreur("Connexion impossible. Votre texte est conservé : réessayez.");
+        });
     }
 
     /* ---------- retirer sa plainte (bouton dans la bulle) ---------- */
@@ -311,9 +405,34 @@
             var zone = el("support-messages");
             if (zone) {
                 zone.addEventListener("click", function (ev) {
-                    var b = ev.target && ev.target.closest ? ev.target.closest("[data-retirer-plainte]") : null;
-                    if (b) { ev.preventDefault(); retirerPlainte(b.getAttribute("data-retirer-plainte"), b); }
+                    var r = ev.target && ev.target.closest ? ev.target.closest("[data-retirer-plainte]") : null;
+                    if (r) { ev.preventDefault(); ouvrirModale("retrait", r.getAttribute("data-retirer-plainte")); return; }
+                    var c = ev.target && ev.target.closest ? ev.target.closest("[data-porter-plainte]") : null;
+                    if (c) {
+                        ev.preventDefault();
+                        var cible = c.getAttribute("data-porter-plainte");
+                        var ref = c.getAttribute("data-litige") || "";
+                        // le nom de la personne visee : profil public
+                        var sb = bd();
+                        var pNom = (sb && cible)
+                            ? sb.from("profiles").select("full_name").eq("id", cible).maybeSingle()
+                                .then(function (x) { return (x && x.data && x.data.full_name) || "cette personne"; })
+                                .catch(function () { return "cette personne"; })
+                            : Promise.resolve("cette personne");
+                        pNom.then(function (nom) { ouvrirModale("plainte", ref, cible, nom); });
+                    }
                 });
+            }
+
+            // la popup : fermer, valider, Echap, clic sur le fond
+            var mFermer = modalEl("cc-litige-fermer");
+            if (mFermer) mFermer.addEventListener("click", fermerModale);
+            var mValider = modalEl("cc-litige-valider");
+            if (mValider) mValider.addEventListener("click", envoyerModale);
+            var mPopup = modalEl("cc-litige-modal");
+            if (mPopup) {
+                mPopup.addEventListener("click", function (ev) { if (ev.target === mPopup) fermerModale(); });
+                mPopup.addEventListener("keydown", function (ev) { if (ev.key === "Escape") fermerModale(); });
             }
 
             var retour = el("support-back-btn");

@@ -21578,3 +21578,37 @@ body.chat-page #support-panel .chat-input-bar {
 body.chat-page #support-panel .chat-messages-zone {
     flex-direction: column;
 }
+
+/* ---------- popup de litige depuis le chat ----------
+   Meme apparence que la popup « Signaler un probleme » du profil : titre,
+   texte a remplir, contact facultatif, erreur, bouton. Sert a deux choses :
+   retirer sa plainte (raison seule) et porter plainte en retour (raison +
+   contact facultatif). */
+.cc-litige-card h2 { margin: 0 0 10px; font-size: 19px; }
+.cc-litige-intro { color: #c8c1b4; font-size: 13.5px; margin: 0 0 12px; line-height: 1.5; }
+.cc-litige-card label {
+    display: block;
+    margin: 12px 0 6px;
+    font-size: 12.5px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #a89f8f;
+}
+.cc-litige-card textarea,
+.cc-litige-card input[type="text"] {
+    width: 100%;
+    box-sizing: border-box;
+    background: #17130c;
+    border: 1px solid #3a3222;
+    border-radius: 10px;
+    color: #f2ece1;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 10px 12px;
+    resize: vertical;
+}
+.cc-litige-card textarea:focus,
+.cc-litige-card input[type="text"]:focus { outline: none; border-color: #d9a13c; }
+.cc-litige-erreur { color: #ff8a7a; font-size: 13px; min-height: 18px; margin: 10px 0 0; }
+.cc-litige-note { color: #8c8474; font-size: 12px; margin: 10px 0 0; }
+#cc-litige-modal .modal-card { max-width: 460px; width: 92vw; }
