@@ -52,6 +52,35 @@
         });
     }
 
+    /* Une ligne par PERSONNE, pas par fil : quelqu'un peut avoir un fil « litige »
+       ET un fil « support ». C'est la meme discussion pour lui (son chat les reunit),
+       donc l'admin doit voir la meme chose — sinon on lit un fil et on croit que la
+       personne n'a jamais repondu. */
+    function grouperParPersonne() {
+        var par = {};
+        etat.lignes.forEach(function (l) {
+            var cle = l.user_id || ("t" + l.thread_id);
+            if (!par[cle]) {
+                par[cle] = { user_id: l.user_id, nom: l.nom || "", email: l.email || "",
+                             telephone: l.telephone || "", threads: [], sources: {},
+                             non_lus: 0, dernier_texte: "", dernier_le: "" };
+            }
+            var g = par[cle];
+            g.threads.push(Number(l.thread_id));
+            g.sources[l.source || "support"] = true;
+            g.non_lus += Number(l.non_lus) || 0;
+            if (!g.nom && l.nom) g.nom = l.nom;
+            if (!g.email && l.email) g.email = l.email;
+            if (!g.telephone && l.telephone) g.telephone = l.telephone;
+            if (!g.dernier_le || new Date(l.dernier_le) > new Date(g.dernier_le)) {
+                g.dernier_le = l.dernier_le;
+                g.dernier_texte = l.dernier_texte || "";
+            }
+        });
+        return Object.keys(par).map(function (k) { return par[k]; })
+            .sort(function (a, b) { return new Date(b.dernier_le || 0) - new Date(a.dernier_le || 0); });
+    }
+
     function peindreListe() {
         var zone = el("admin-aide-liste");
         if (!zone) return;
@@ -59,24 +88,26 @@
             zone.innerHTML = '<div class="admin-empty">Personne ne nous a écrit pour le moment.</div>';
             return;
         }
+        var gens = grouperParPersonne();
         zone.innerHTML = ''
             + '<table class="admin-table"><thead><tr>'
             + '<th>Personne</th><th>Identifiant</th><th>Contact</th><th>Dernier message</th>'
             + '<th>Origine</th><th>Quand</th>'
             + '</tr></thead><tbody>'
-            + etat.lignes.map(function (l) {
-                var origine = l.source === "litige"
+            + gens.map(function (g) {
+                var origine = g.sources.litige
                     ? '<span class="admin-badge danger">Litige</span>'
                     : '<span class="admin-badge">Support</span>';
-                return '<tr class="admin-aide-ligne" data-thread="' + l.thread_id + '" tabindex="0">'
-                    + '<td><strong>' + echappe(l.nom || "(sans nom)") + '</strong>' + pastille(Number(l.non_lus) || 0) + '</td>'
-                    + '<td><code style="font-size:11px">' + echappe(l.user_id) + '</code></td>'
-                    + '<td>' + echappe(l.email || "—") + '<br><span style="opacity:.7">'
-                    + echappe(l.telephone || "—") + '</span></td>'
-                    + '<td>' + echappe(String(l.dernier_texte || "").slice(0, 90))
-                    + (String(l.dernier_texte || "").length > 90 ? "…" : "") + '</td>'
+                return '<tr class="admin-aide-ligne" data-thread="' + (g.threads[0] || "") + '" '
+                    + 'data-user="' + echappe(g.user_id || "") + '" tabindex="0">'
+                    + '<td><strong>' + echappe(g.nom || "(sans nom)") + '</strong>' + pastille(g.non_lus) + '</td>'
+                    + '<td><code style="font-size:11px">' + echappe(g.user_id) + '</code></td>'
+                    + '<td>' + echappe(g.email || "—") + '<br><span style="opacity:.7">'
+                    + echappe(g.telephone || "—") + '</span></td>'
+                    + '<td>' + echappe(String(g.dernier_texte || "").slice(0, 90))
+                    + (String(g.dernier_texte || "").length > 90 ? "…" : "") + '</td>'
                     + '<td>' + origine + '</td>'
-                    + '<td>' + quand(l.dernier_le) + '</td>'
+                    + '<td>' + quand(g.dernier_le) + '</td>'
                     + '</tr>';
             }).join("")
             + '</tbody></table>';
@@ -98,36 +129,60 @@
     }
 
     /* ---------- une conversation ---------- */
+    /* Tous les fils d'une meme personne : c'est SA conversation. Le client, lui, les
+       voit reunis dans son chat (support + litige melanges). Si l'admin n'en ouvre
+       qu'un, il lit la plainte sans voir les reponses — ou l'inverse. */
+    function filsDe(userId, threadIdOuvert) {
+        var ids = etat.lignes.filter(function (l) { return String(l.user_id) === String(userId); })
+            .map(function (l) { return Number(l.thread_id); });
+        if (!ids.length && threadIdOuvert) ids = [Number(threadIdOuvert)];
+        return ids;
+    }
+
+    function filSupport(userId, threadIdOuvert) {
+        var l = etat.lignes.filter(function (x) {
+            return String(x.user_id) === String(userId) && x.source === "support";
+        })[0];
+        return l ? Number(l.thread_id) : Number(threadIdOuvert);
+    }
+
     function ouvrirFil(threadId) {
-        var ligne = etat.lignes.filter(function (l) { return Number(l.thread_id) === threadId; })[0];
+        var ligne = etat.lignes.filter(function (l) { return Number(l.thread_id) === Number(threadId); })[0];
         if (!ligne) return;
-        etat.fil = ligne;
+        var ids = filsDe(ligne.user_id, ligne.thread_id);
+        etat.fil = {
+            thread_id: filSupport(ligne.user_id, ligne.thread_id),   // ou l'on repond
+            threads: ids,                                             // ce qu'on affiche
+            user_id: ligne.user_id, nom: ligne.nom, source: ligne.source
+        };
         var carte = el("admin-aide-conversation-card");
         var titre = el("admin-aide-titre");
         if (titre) {
-            titre.textContent = (ligne.nom || "Personne") + " — " + (ligne.source === "litige" ? "litige" : "support");
+            titre.textContent = (ligne.nom || "Personne") + " — "
+                + (ids.length > 1 ? "toute la conversation" : (ligne.source === "litige" ? "litige" : "support"));
         }
         if (carte) {
             carte.classList.remove("hidden");
             carte.scrollIntoView({ behavior: "smooth", block: "start" });
         }
-        chargerMessages(threadId);
+        chargerMessages(ids);
     }
 
-    function chargerMessages(threadId) {
+    function chargerMessages(threads) {
+        var ids = Array.isArray(threads) ? threads : [threads];
         var zone = el("admin-aide-messages");
         if (zone) zone.innerHTML = '<p class="admin-empty">Chargement…</p>';
         bd().from("support_messages")
-            .select("id, auteur, texte, created_at")
-            .eq("thread_id", threadId)
+            .select("id, thread_id, auteur, texte, created_at")
+            .in("thread_id", ids)
             .order("created_at", { ascending: true })
             .then(function (r) {
                 if (r.error) throw r.error;
                 peindreMessages(r.data || []);
-                // marquer comme lu (compteur de la liste)
+                // marquer comme lu (compteur de la liste), sur TOUS les fils de la personne
                 return bd().from("support_messages")
                     .update({ lu_equipe: true })
-                    .eq("thread_id", threadId)
+                    .in("thread_id", ids)
                     .eq("auteur", "client")
                     .then(function () { return chargerListe(); });
             })
@@ -175,7 +230,7 @@
                 .update({ updated_at: new Date().toISOString() })
                 .eq("id", etat.fil.thread_id);
         }).then(function () {
-            chargerMessages(etat.fil.thread_id);
+            chargerMessages(etat.fil.threads || etat.fil.thread_id);
         }).catch(function (e) {
             console.error("[aide] envoi impossible :", e);
             if (champ) champ.value = texte;
@@ -215,7 +270,13 @@
         if (zone) zone.innerHTML = '<p class="admin-empty">Ouverture…</p>';
 
         var ligne = etat.lignes.filter(function (l) { return String(l.user_id) === String(userId); })[0];
-        if (ligne) { etat.fil = ligne; chargerMessages(ligne.thread_id); return; }
+        if (ligne) {
+            var ids = filsDe(userId, ligne.thread_id);
+            etat.fil = { thread_id: filSupport(userId, ligne.thread_id), threads: ids,
+                         user_id: userId, nom: nom, source: ligne.source };
+            chargerMessages(ids);
+            return;
+        }
 
         // On cherche D'ABORD le fil existant : l'index unique (un seul fil « support »
         // par personne) faisait echouer un insert aveugle quand la conversation
@@ -240,8 +301,9 @@
                     });
             })
             .then(function (fil) {
-                etat.fil = { thread_id: fil.id, user_id: userId, nom: nom || "", source: "support" };
-                chargerMessages(fil.id);
+                etat.fil = { thread_id: fil.id, threads: [Number(fil.id)], user_id: userId,
+                             nom: nom || "", source: "support" };
+                chargerMessages([fil.id]);
                 chargerListe();
             })
             .catch(function (e) {
