@@ -485,7 +485,25 @@
 
     </style>
 
-    <script src="support-chat.js?v=20261214b" defer></script>
+    <!-- Popup de litige du chat : retirer sa plainte (raison) / porter plainte en retour -->
+<div id="cc-litige-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cc-litige-titre">
+  <div class="modal-card cc-litige-card">
+    <button class="close-modal" id="cc-litige-fermer" aria-label="Fermer">x</button>
+    <h2 id="cc-litige-titre">Retirer ma plainte</h2>
+    <p class="cc-litige-intro" id="cc-litige-intro"></p>
+    <label for="cc-litige-message" id="cc-litige-label">Pourquoi retirez-vous votre plainte ?</label>
+    <textarea id="cc-litige-message" rows="4" maxlength="2000" placeholder="Dites-nous en quelques mots ce qui s'est passé."></textarea>
+    <div id="cc-litige-contact-bloc">
+      <label for="cc-litige-contact">Votre contact (facultatif)</label>
+      <input id="cc-litige-contact" type="text" maxlength="200" placeholder="Téléphone ou email, pour vous répondre">
+    </div>
+    <p id="cc-litige-erreur" class="cc-litige-erreur"></p>
+    <button type="button" class="btn primary" id="cc-litige-valider">Envoyer</button>
+    <p class="cc-litige-note">Ce message n'est lu que par l'équipe ColisConnect.</p>
+  </div>
+</div>
+
+    <script src="support-chat.js?v=20261214c" defer></script>
 
 </body>
 

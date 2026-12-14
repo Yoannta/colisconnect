@@ -244,6 +244,45 @@
 
     function modalEl(x) { return document.getElementById(x); }
 
+    /* ---------- la popup doit exister meme si le HTML servi est ancien ----------
+       Le bouton est rendu par ce fichier, mais le formulaire de la popup vit dans
+       chat.html. Si un navigateur garde une vieille page en cache, le clic tombait
+       dans le vide (« je clique sur Retirer ma plainte, ca ne fonctionne pas »).
+       Donc on fabrique la popup ici quand elle manque. */
+    function assurerModale() {
+        if (document.getElementById("cc-litige-modal")) return;
+        var d = document.createElement("div");
+        d.innerHTML = ''
+            + '<div id="cc-litige-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cc-litige-titre">'
+            + '  <div class="modal-card cc-litige-card">'
+            + '    <button class="close-modal" id="cc-litige-fermer" aria-label="Fermer">x</button>'
+            + '    <h2 id="cc-litige-titre">Retirer ma plainte</h2>'
+            + '    <p class="cc-litige-intro" id="cc-litige-intro"></p>'
+            + '    <label for="cc-litige-message" id="cc-litige-label">Pourquoi retirez-vous votre plainte ?</label>'
+            + '    <textarea id="cc-litige-message" rows="4" maxlength="2000"></textarea>'
+            + '    <div id="cc-litige-contact-bloc">'
+            + '      <label for="cc-litige-contact">Votre contact (facultatif)</label>'
+            + '      <input id="cc-litige-contact" type="text" maxlength="200">'
+            + '    </div>'
+            + '    <p id="cc-litige-erreur" class="cc-litige-erreur"></p>'
+            + '    <button type="button" class="btn primary" id="cc-litige-valider">Envoyer</button>'
+            + '    <p class="cc-litige-note">Ce message n\'est lu que par l\'équipe ColisConnect.</p>'
+            + '  </div>'
+            + '</div>';
+        document.body.appendChild(d.firstChild);
+        var f = document.getElementById("cc-litige-fermer");
+        if (f) f.addEventListener("click", fermerModale);
+        var v = document.getElementById("cc-litige-valider");
+        if (v) v.addEventListener("click", envoyerModale);
+        var m = document.getElementById("cc-litige-modal");
+        if (m) {
+            m.addEventListener("click", function (ev) { if (ev.target === m) fermerModale(); });
+            m.addEventListener("keydown", function (ev) { if (ev.key === "Escape") fermerModale(); });
+        }
+    }
+
+
+
     function modalErreur(t) { var z = modalEl("cc-litige-erreur"); if (z) z.textContent = t || ""; }
 
     function fermerModale() {
@@ -253,6 +292,7 @@
     }
 
     function ouvrirModale(mode, ref, cible, nom) {
+        assurerModale();   // HTML en cache ? la popup est creee a la volee
         modale = { mode: mode, ref: ref || "", cible: cible || "", nom: nom || "cette personne" };
         modalErreur("");
         var titre = modalEl("cc-litige-titre");
