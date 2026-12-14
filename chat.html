@@ -459,13 +459,31 @@
     <style>
         /* La liste du support ne prend pas flex:1 (contrairement a .chat-conv-list,
            qui pousse « Conversations » vers le bas en laissant un grand vide). */
+        /* Bouton d'action dans une bulle (« Retirer ma plainte ») */
+        .chat-bubble-action {
+            display: block;
+            margin-top: 10px;
+            padding: 8px 14px;
+            border: 0;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.35);
+            color: #ffe7c7;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .chat-bubble-action:hover { background: rgba(0, 0, 0, 0.5); }
+        .chat-bubble-action:disabled { opacity: 0.6; cursor: default; }
+
         .chat-support-list {
             flex: 0 0 auto;
             padding: 4px 0;
         }
     </style>
 
-    <script src="support-chat.js?v=20261213d" defer></script>
+    <script src="support-chat.js?v=20261213e" defer></script>
 
 </body>
 

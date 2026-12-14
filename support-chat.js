@@ -127,10 +127,18 @@
         }
         zone.innerHTML = messages.map(function (m) {
             var moi = m.auteur === "client";
+            // Un message peut porter une ACTION (ex. « retirer ma plainte ») : on affiche
+            // un bouton sous le texte, dans la même bulle.
+            var bouton = "";
+            if (m.action === "retirer_plainte" && m.action_ref) {
+                bouton = '<button type="button" class="chat-bubble-action" data-retirer-plainte="'
+                    + echappe(m.action_ref) + '">Retirer ma plainte</button>';
+            }
             return '<div class="chat-msg-row ' + (moi ? "chat-msg-right" : "chat-msg-left") + '">'
                 + '<div class="' + (moi ? "chat-bubble-user" : "chat-bubble-traveler") + '">'
                 + echappe(m.texte).replace(/\n/g, "<br>")
                 + (m.created_at ? '<span class="chat-msg-time">' + heureCourte(m.created_at) + '</span>' : '')
+                + bouton
                 + '</div></div>';
         }).join("");
         zone.scrollTop = zone.scrollHeight;
@@ -141,7 +149,7 @@
         var ids = (etat.threads || []).map(function (t) { return t.id; });
         if (!sb || !ids.length) { peindreMessages([]); return Promise.resolve(); }
         return sb.from("support_messages")
-            .select("id, auteur, texte, created_at")
+            .select("id, auteur, texte, created_at, action, action_ref")
             .in("thread_id", ids)
             .order("created_at", { ascending: true })
             .then(function (r) {
@@ -186,6 +194,28 @@
         etat.ouvert = false;
         if (etat.timer) { clearInterval(etat.timer); etat.timer = null; }
         chargerApercu();
+    }
+
+    /* ---------- retirer sa plainte (bouton dans la bulle) ---------- */
+    function retirerPlainte(litigeId, bouton) {
+        var sb = bd();
+        if (!sb || !litigeId) return;
+        if (bouton) { bouton.disabled = true; bouton.textContent = "Envoi…"; }
+        sb.auth.getSession().then(function (r) {
+            var s = r && r.data && r.data.session;
+            if (!s) throw new Error("session absente");
+            return fetch("https://cftijcrpawnjmmpkigei.supabase.co/functions/v1/retirer-plainte", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + s.access_token },
+                body: JSON.stringify({ litige_id: Number(litigeId) })
+            }).then(function (rep) { return rep.json(); });
+        }).then(function (j) {
+            if (!j || !j.success) throw new Error((j && j.erreur) || "refus");
+            chargerMessages();
+        }).catch(function (e) {
+            console.error("[support] retrait impossible :", e);
+            if (bouton) { bouton.disabled = false; bouton.textContent = "Retirer ma plainte"; }
+        });
     }
 
     /* ---------- envoyer ---------- */
@@ -241,6 +271,16 @@
             if (!s || !s.user) return;             // pas connecté : pas de support
             etat.user = s.user;
             chargerApercu();
+
+            // clic sur le bouton « Retirer ma plainte » (delegue : les bulles sont
+            // re-dessinees a chaque rafraichissement)
+            var zone = el("support-messages");
+            if (zone) {
+                zone.addEventListener("click", function (ev) {
+                    var b = ev.target && ev.target.closest ? ev.target.closest("[data-retirer-plainte]") : null;
+                    if (b) { ev.preventDefault(); retirerPlainte(b.getAttribute("data-retirer-plainte"), b); }
+                });
+            }
 
             var retour = el("support-back-btn");
             if (retour) retour.addEventListener("click", fermer);
