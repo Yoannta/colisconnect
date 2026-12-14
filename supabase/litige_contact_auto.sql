@@ -96,3 +96,10 @@ create table if not exists public.config_ia (
 alter table public.config_ia enable row level security;
 
 -- RETOUR ARRIERE : drop table public.config_ia;
+
+-- =========================================================
+-- RETRAIT DE PLAINTE : raison + proposition de plainte en retour (14/12/2026)
+alter table public.litiges add column if not exists raison_retrait text;
+alter table public.litiges add column if not exists retire_le timestamptz;
+alter table public.support_messages add column if not exists action_cible uuid;
+-- RETOUR ARRIERE : retirer ces trois colonnes.
