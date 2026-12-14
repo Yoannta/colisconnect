@@ -42,7 +42,14 @@ function reponseAccuse(nomCible: string) {
   ].join("\n");
 }
 
-async function filDe(admin: any, userId: string): Promise<number> {
+async function filDe(admin: any, userId: string, litigeId?: number): Promise<number> {
+  // 1. le fil de CE litige (cree par le trigger a l'insertion du signalement)
+  if (litigeId) {
+    const { data: filLitige } = await admin.from("support_threads").select("id")
+      .eq("user_id", userId).eq("litige_id", litigeId).maybeSingle();
+    if (filLitige) return filLitige.id;
+  }
+  // 2. sinon le fil support de la personne
   const { data: ex } = await admin.from("support_threads").select("id")
     .eq("user_id", userId).eq("source", "support").maybeSingle();
   if (ex) return ex.id;
@@ -84,6 +91,10 @@ Deno.serve(async (req) => {
     const litige = Array.isArray(res) ? res[0] : res;
     if (!litige) return rep({ success: false, erreur: "aucun litige pour cette personne" }, 404);
     if (!litige.cible_id) return rep({ success: false, erreur: "litige sans personne concernee" }, 422);
+    // deja traite (par le trigger ou par un outil) : on ne poste pas une deuxieme fois
+    if (["contacte", "retire"].includes(String(litige.statut))) {
+      return rep({ success: true, deja: true, litige: { id: litige.id, statut: litige.statut } });
+    }
 
     let nomCible = litige.cible_nom || "";
     let mailCible = "";
@@ -102,7 +113,7 @@ Deno.serve(async (req) => {
     const texte = accusation(nomSignaleur, litige.message || "", reference);
     const sujet = "ColisConnect — un litige vous concerne";
 
-    const filCible = await filDe(admin, litige.cible_id);
+    const filCible = await filDe(admin, litige.cible_id, litige.id);
     await admin.from("support_messages").insert({
       thread_id: filCible, auteur: "equipe", texte, lu_equipe: true,
     });
@@ -124,7 +135,7 @@ Deno.serve(async (req) => {
 
     let filSignaleur: number | null = null;
     if (litige.signale_par) {
-      filSignaleur = await filDe(admin, litige.signale_par);
+      filSignaleur = await filDe(admin, litige.signale_par, litige.id);
       await admin.from("support_messages").insert({
         thread_id: filSignaleur, auteur: "equipe", texte: reponseAccuse(nomCible || "cette personne"),
         lu_equipe: true, action: "retirer_plainte", action_ref: String(litige.id),

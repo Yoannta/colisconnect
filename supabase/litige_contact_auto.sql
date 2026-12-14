@@ -45,3 +45,35 @@ alter table public.envois_mail add constraint envois_mail_canal_check
 --   alter table public.support_messages drop column if exists action, drop column if exists action_ref;
 --   (remettre la contrainte envois_mail_canal_check sans 'chat')
 -- =========================================================
+
+-- =========================================================
+-- DECLENCHEUR : contacter des qu'un litige est signale
+-- ---------------------------------------------------------
+-- Sans lui, le contact attendait qu'un humain (ou le modele) lance l'outil :
+-- Yoyo a signale un litige et personne n'a repondu. Desormais l'insertion suffit.
+create or replace function public.cc_litige_contact_auto() returns trigger
+language plpgsql security definer set search_path to 'public'
+as $$
+begin
+  perform net.http_post(
+    url := 'https://cftijcrpawnjmmpkigei.supabase.co/functions/v1/traiter-litige',
+    body := jsonb_build_object('litige_id', new.id),
+    headers := '{"Content-Type": "application/json"}'::jsonb);
+  return new;
+exception when others then
+  raise warning 'cc_litige_contact_auto: %', sqlerrm;
+  return new;
+end $$;
+
+drop trigger if exists trg_litige_contact_auto on public.litiges;
+create trigger trg_litige_contact_auto after insert on public.litiges
+  for each row when (new.cible_id is not null)
+  execute function public.cc_litige_contact_auto();
+
+-- =========================================================
+-- STATUTS : la contrainte n'acceptait que nouveau/en_cours/traite/rejete, donc les
+-- ecritures 'contacte' et 'retire' echouaient EN SILENCE (et le message partait deux fois,
+-- le garde « deja contacte » ne voyant rien). Corrige le 14/12/2026.
+alter table public.litiges drop constraint if exists litiges_statut_check;
+alter table public.litiges add constraint litiges_statut_check
+  check (statut = any (array['nouveau','en_cours','contacte','traite','rejete','retire']));
