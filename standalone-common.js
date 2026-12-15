@@ -1911,6 +1911,69 @@
         throw error;
     }
 
+    // ── Banniere de suspension (litige) — 15/12/2026 ────────────────────
+    // L'etat vit EN BASE (table suspensions_litige) : il suit la personne d'un
+    // appareil a l'autre, apres deconnexion ou rafraichissement. La banniere ne
+    // fait qu'AFFICHER cet etat ; les droits, eux, sont retires par les policies
+    // RLS (cc_suspendu) : un client bricole ne rend pas la publication possible.
+    let _minuterieSuspension = null;
+
+    function retirerBanniereSuspension() {
+        const el = document.getElementById("cc-suspension-banniere");
+        if (el) el.remove();
+        if (_minuterieSuspension) { clearInterval(_minuterieSuspension); _minuterieSuspension = null; }
+    }
+
+    function _restantSuspension(echeance) {
+        const ms = new Date(echeance).getTime() - Date.now();
+        if (!isFinite(ms) || ms <= 0) return "délai écoulé";
+        const j = Math.floor(ms / 86400000);
+        const h = Math.floor((ms % 86400000) / 3600000);
+        const m = Math.floor((ms % 3600000) / 60000);
+        return j > 0 ? j + " j " + h + " h" : (h > 0 ? h + " h " + m + " min" : m + " min");
+    }
+
+    async function majBanniereSuspension() {
+        retirerBanniereSuspension();
+        if (!state.user || !state.user.id || !window.ccSupabase || !document.body) return;
+        let data = null;
+        try {
+            const r = await window.ccSupabase
+                .from("suspensions_litige")
+                .select("statut, echeance_le, reference")
+                .eq("cible_id", state.user.id)
+                .in("statut", ["en_attente", "suspendu"])
+                .order("id", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+            data = r && r.data;
+        } catch (e) { return; }
+        if (!data) return;
+
+        const el = document.createElement("div");
+        el.id = "cc-suspension-banniere";
+        el.setAttribute("role", "status");
+        const dateTxt = data.echeance_le
+            ? new Date(data.echeance_le).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+            : "";
+        if (data.statut === "suspendu") {
+            el.innerHTML = '<span>Votre compte est restreint : vous ne pouvez plus publier ni contacter des membres. ' +
+                'Répondez dans le chat support pour donner votre version.</span> <a href="chat.html">Ouvrir le chat</a>';
+        } else {
+            el.innerHTML = '<span>Une plainte vous concerne : sans réponse avant le ' + dateTxt +
+                ', votre compte sera restreint.</span> <span class="cc-susp-compte" data-echeance="' +
+                String(data.echeance_le || "") + '">' + _restantSuspension(data.echeance_le) + '</span>' +
+                ' <a href="chat.html">Répondre dans le chat</a>';
+        }
+        document.body.insertBefore(el, document.body.firstChild);
+        const compte = el.querySelector(".cc-susp-compte");
+        if (compte && data.statut === "en_attente") {
+            _minuterieSuspension = setInterval(() => {
+                compte.textContent = _restantSuspension(data.echeance_le);
+            }, 30000);
+        }
+    }
+
     function setSession(token, user) {
         state.token = token || "";
         state.user = user || null;
@@ -1919,9 +1982,10 @@
         } else {
             localStorage.removeItem("cc_auth_token");
             // Sans ça, supabase-init.js restaure la session au rechargement suivant
-            // et l'utilisateur semble ne jamais pouvoir se deconnecter.
+            // et l'utilisateur semble ne jamais pouvoir se déconnecter.
             localStorage.removeItem("cc_refresh_token");
         }
+        majBanniereSuspension();
     }
 
     function getProfileCompletion(user = state.user) {

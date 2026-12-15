@@ -21612,3 +21612,16 @@ body.chat-page #support-panel .chat-messages-zone {
 .cc-litige-erreur { color: #ff8a7a; font-size: 13px; min-height: 18px; margin: 10px 0 0; }
 .cc-litige-note { color: #8c8474; font-size: 12px; margin: 10px 0 0; }
 #cc-litige-modal .modal-card { max-width: 460px; width: 92vw; }
+
+
+/* Banniere de suspension (litige) — 15/12/2026. Visible sur toutes les pages :
+   l'etat vient de la table suspensions_litige (base), pas d'un stockage local. */
+#cc-suspension-banniere {
+  position: sticky; top: 0; z-index: 9000;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  flex-wrap: wrap; padding: 10px 16px;
+  background: var(--cc-danger, #b42318); color: #fff;
+  font-size: 14px; line-height: 1.35; font-weight: 600; text-align: center;
+}
+#cc-suspension-banniere a { color: #fff; text-decoration: underline; }
+#cc-suspension-banniere .cc-susp-compte { font-variant-numeric: tabular-nums; white-space: nowrap; }
