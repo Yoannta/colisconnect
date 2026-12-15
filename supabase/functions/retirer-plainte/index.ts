@@ -63,6 +63,22 @@ Deno.serve(async (req) => {
       raison_retrait: motifRetrait,
     }).eq("id", litige.id);
 
+    // 3 bis. le chrono de 4 jours s'arrete, ou la suspension tombe (15/12/2026).
+    // `suspendu_etait` = la personne etait-elle suspendue PAR CE LITIGE (pas un
+    // bannissement manuel de l'admin, qui lui reste en place).
+    let suspenduEtait = false;
+    {
+      const { data: s } = await admin.from("suspensions_litige")
+        .select("id, statut").eq("litige_id", litige.id).maybeSingle();
+      if (s) {
+        suspenduEtait = s.statut === "suspendu";
+        await admin.rpc("cc_suspension_retrait_plainte", { p_litige: litige.id });
+        if (suspenduEtait) {
+          await admin.from("profiles").update({ is_active: true }).eq("id", litige.cible_id);
+        }
+      }
+    }
+
     // 4. le plaignant
     const { data: filSig } = await admin.from("support_threads").select("id")
       .eq("user_id", litige.signale_par).eq("source", "support").maybeSingle();

@@ -198,12 +198,27 @@ Deno.serve(async (req) => {
       await admin.from("support_threads").update({ updated_at: new Date().toISOString() }).eq("id", filSignaleur);
     }
 
-    await admin.from("litiges").update({ statut: "contacte", contacte_le: new Date().toISOString() })
+    const contacteLe = new Date().toISOString();
+    await admin.from("litiges").update({ statut: "contacte", contacte_le: contacteLe })
       .eq("id", litige.id);
+
+    // Le chrono de 4 jours DEMARRE ici, au moment du message (15/12/2026).
+    // Il vit en base (suspensions_litige) : il resiste a un rafraichissement,
+    // a une deconnexion, a un changement d'appareil. Si l'appel echoue, le
+    // litige reste « contacte » sans chrono : aucune suspension surprise.
+    let suspension: unknown = null;
+    {
+      const { data: s, error: es } = await admin.rpc("cc_suspension_ouvrir", {
+        p_litige: litige.id, p_debut: contacteLe,
+      });
+      if (es) console.error("cc_suspension_ouvrir:", es.message);
+      else suspension = s;
+    }
 
     return rep({
       success: true,
       litige: { id: litige.id, reference, statut: "contacte" },
+      suspension,
       personne: { id: litige.cible_id, nom: nomCible, mail: mailCible || null },
       signaleur: { id: litige.signale_par, nom: nomSignaleur },
       chat_concerned: filCible, chat_signaleur: filSignaleur,

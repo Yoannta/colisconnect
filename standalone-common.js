@@ -1392,6 +1392,15 @@
                 if (idStatusMatch && options.method === "PATCH") {
                     const { error } = await window.ccSupabase.from('profiles').update({ is_active: !!options.body.isActive }).eq('id', idStatusMatch[1]);
                     if (error) throw error;
+                    // [SUSPENSION LITIGE] Remettre un compte actif doit aussi lever la
+                    // suspension posee par un litige, sinon la fiche « personne a risque »
+                    // reste ouverte alors que le compte est actif. La fonction verifie
+                    // elle-meme que l'appelant est admin (un client ne peut pas se lever seul).
+                    if (options.body.isActive) {
+                        try {
+                            await window.ccSupabase.rpc('cc_suspension_lever', { p_cible: idStatusMatch[1], p_motif: 'levee manuelle admin' });
+                        } catch (e) { /* pas de suspension : rien a lever */ }
+                    }
                     return { success: true };
                 }
                 const idRoleMatch = path.match(/\/admin\/users\/([^\/\?]+)\/role/);
