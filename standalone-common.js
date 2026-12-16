@@ -1917,10 +1917,10 @@
     // fait qu'AFFICHER cet etat ; les droits, eux, sont retires par les policies
     // RLS (cc_suspendu) : un client bricole ne rend pas la publication possible.
     let _minuterieSuspension = null;
-
+    // Nettoyage des bannieres "orphelines" laissees par une conception precedente
+    // du double appel : on les retire avant de reposer la vraie.
     function retirerBanniereSuspension() {
-        const el = document.getElementById("cc-suspension-banniere");
-        if (el) el.remove();
+        document.querySelectorAll("#cc-suspension-banniere").forEach((n) => n.remove());
         if (_minuterieSuspension) { clearInterval(_minuterieSuspension); _minuterieSuspension = null; }
     }
 
@@ -1936,6 +1936,9 @@
     async function majBanniereSuspension() {
         retirerBanniereSuspension();
         if (!state.user || !state.user.id || !window.ccSupabase || !document.body) return;
+        // une seule banniere a l'ecran : plusieurs appels a setSession (restauration
+        // de session + /auth/me) la posaient deux fois sur le tableau de bord.
+        // On reutilise celle qui existe deja au lieu d'en ajouter une.
         let data = null;
         try {
             const r = await window.ccSupabase
@@ -1950,9 +1953,12 @@
         } catch (e) { return; }
         if (!data) return;
 
-        const el = document.createElement("div");
-        el.id = "cc-suspension-banniere";
-        el.setAttribute("role", "status");
+        let el = document.getElementById("cc-suspension-banniere");
+        if (!el) {
+            el = document.createElement("div");
+            el.id = "cc-suspension-banniere";
+            el.setAttribute("role", "status");
+        }
         const dateTxt = data.echeance_le
             ? new Date(data.echeance_le).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
             : "";
@@ -1965,7 +1971,7 @@
                 String(data.echeance_le || "") + '">' + _restantSuspension(data.echeance_le) + '</span>' +
                 ' <a href="chat.html">Répondre dans le chat</a>';
         }
-        document.body.insertBefore(el, document.body.firstChild);
+        if (el.parentNode !== document.body) document.body.insertBefore(el, document.body.firstChild);
         const compte = el.querySelector(".cc-susp-compte");
         if (compte && data.statut === "en_attente") {
             _minuterieSuspension = setInterval(() => {
