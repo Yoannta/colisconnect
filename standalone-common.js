@@ -1967,6 +1967,46 @@
         appliquerRestrictionBoutons();
     }
 
+    // Un compte restreint qui essaie de CONTACTER quelqu'un (voyageur sur une offre,
+    // client sur une demande, depuis une carte ou un profil) recoit ce popup au lieu
+    // de l'action. Meme texte que la banniere. (17/12/2026)
+    function ouvrirPopRestreint() {
+        const existant = document.getElementById("cc-restreint-modal");
+        if (existant) existant.remove();
+        const modale = document.createElement("div");
+        modale.id = "cc-restreint-modal";
+        modale.className = "modal";
+        modale.setAttribute("role", "dialog");
+        modale.setAttribute("aria-modal", "true");
+        modale.setAttribute("aria-labelledby", "cc-restreint-titre");
+        modale.innerHTML =
+            '<div class="modal-card cc-restreint-card">' +
+            '<h2 id="cc-restreint-titre">Votre compte est restreint</h2>' +
+            '<p class="cc-restreint-texte">Votre compte est restreint : vous ne pouvez plus publier ni contacter des membres. ' +
+            'Répondez dans le chat support pour donner votre version.</p>' +
+            '<div class="cc-restreint-actions">' +
+            '<a class="btn primary" href="chat.html">Ouvrir le chat</a>' +
+            '<button type="button" class="btn ghost" id="cc-restreint-fermer">Fermer</button>' +
+            '</div></div>';
+        document.body.appendChild(modale);
+        const fermer = () => modale.remove();
+        modale.querySelector("#cc-restreint-fermer").addEventListener("click", fermer);
+        modale.addEventListener("click", (ev) => { if (ev.target === modale) fermer(); });
+    }
+
+    const SELECTEURS_CONTACT = ".cc-btn-contact, [data-reserve-offer], [data-contact-request], [data-contacter-offre]";
+
+    // Capture : on passe AVANT les gestionnaires de la page, sinon la conversation
+    // s'ouvre deja quand le popup apparait.
+    document.addEventListener("click", (ev) => {
+        if (!estRestreint()) return;
+        const cible = ev.target && ev.target.closest ? ev.target.closest(SELECTEURS_CONTACT) : null;
+        if (!cible) return;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        ouvrirPopRestreint();
+    }, true);
+
     // Nettoyage des bannieres "orphelines" laissees par une conception precedente
     // du double appel : on les retire avant de reposer la vraie.
     function retirerBanniereSuspension() {

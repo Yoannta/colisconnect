@@ -21650,3 +21650,10 @@ body.cc-banniere-active .site-header { top: var(--cc-banner-h, 0px); }
   cursor: not-allowed !important;
   opacity: .9 !important;
 }
+
+
+/* 17/12/2026 — popup quand un compte restreint essaie de contacter quelqu'un */
+.cc-restreint-card h2 { margin: 0 0 10px; font-size: 20px; line-height: 1.15; text-align: left; }
+.cc-restreint-card .cc-restreint-texte { margin: 0 0 16px; color: inherit; line-height: 1.5; text-align: left; }
+.cc-restreint-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.cc-restreint-actions .btn { text-decoration: none; }
