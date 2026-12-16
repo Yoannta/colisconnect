@@ -21625,3 +21625,28 @@ body.chat-page #support-panel .chat-messages-zone {
 }
 #cc-suspension-banniere a { color: #fff; text-decoration: underline; }
 #cc-suspension-banniere .cc-susp-compte { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+
+/* ── 16/12/2026 — banniere de suspension FIXE (elle suit le scroll, y compris
+   sur mobile ou `position: sticky` lachait) + place reservee sous elle. ── */
+#cc-suspension-banniere { position: fixed; top: 0; left: 0; right: 0; }
+body.cc-banniere-active { padding-top: var(--cc-banner-h, 0px); }
+body.cc-banniere-active .site-header { top: var(--cc-banner-h, 0px); }
+@media (max-width: 800px) {
+  /* Chat mobile : le panneau est `position: fixed` ; sans ce decalage il passait
+     SOUS la banniere (en-tete du chat masque, contenu decale vers le bas). */
+  body.chat-page.cc-banniere-active .chat-panel {
+    top: calc(var(--cc-vv-top, 0px) + var(--cc-banner-h, 0px));
+    height: calc(var(--cc-vv-h, 100dvh) - var(--cc-banner-h, 0px));
+  }
+}
+/* Bouton « Continuer » grise sur un compte restreint */
+.cc-btn-restreint,
+.cc-btn-restreint:disabled,
+.cc-btn-restreint[disabled] {
+  background: #4a4f55 !important;
+  border-color: #5a6068 !important;
+  color: #cfd4da !important;
+  cursor: not-allowed !important;
+  opacity: .9 !important;
+}

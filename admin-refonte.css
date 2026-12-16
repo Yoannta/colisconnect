@@ -684,3 +684,12 @@
 #admin-revenue-chart { max-height: 280px; }
 .financial-table-compact td { padding: 0.45rem 0.5rem; font-size: 0.78rem; }
 @media (max-width: 1280px) { .admin-grid-2col { grid-template-columns: 1fr; } }
+
+
+/* 16/12/2026 — bouton « Lever la suspension » (etat restreint) en jaune */
+.admin-ops .btn.warn {
+  background: rgba(249, 115, 22, 0.22);
+  border-color: rgba(249, 115, 22, 0.55);
+  color: #f8d6ac;
+}
+.admin-ops .btn.warn:hover { background: rgba(249, 115, 22, 0.34); }

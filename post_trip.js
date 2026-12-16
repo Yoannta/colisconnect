@@ -2313,6 +2313,9 @@
         }
 
         function goNext() {
+            // Compte restreint (suspension litige ou admin) : on n'avance pas, meme
+            // si le bouton a ete reactive par un ancien cache de page.
+            if (window.CCCommon && typeof window.CCCommon.estRestreint === "function" && window.CCCommon.estRestreint()) return;
             // Étape 1 (Voyage) — UN SEUL champ manquant à la fois, dans l'ordre du formulaire.
             if (current === 0) {
                 const errBox1 = document.getElementById("step1-errors");

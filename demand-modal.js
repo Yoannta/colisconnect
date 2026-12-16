@@ -662,6 +662,9 @@
             submitDemand();
         });
         els.next?.addEventListener("click", () => {
+            // Compte restreint : le bouton est grise (« Acces restreint ») et on
+            // refuse aussi le passage par code (ancien cache de page).
+            if (window.CCCommon && typeof window.CCCommon.estRestreint === "function" && window.CCCommon.estRestreint()) return;
             if (state.step === 1 && validateStep1()) goToStep(2);
         });
         els.prev?.addEventListener("click", () => {

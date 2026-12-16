@@ -124,10 +124,13 @@
 
     function statusBadge(status) {
         const key = String(status || "").toLowerCase();
-        const label = (key === "voyageur_paye") ? "Attente reversement" : (key === "colisconnect_paye") ? "Payé" : (key || "-");
+        const label = (key === "voyageur_paye") ? "Attente reversement"
+            : (key === "colisconnect_paye") ? "Payé"
+            : (key === "restreint") ? "Suspendu"
+            : (key || "-");
         let cls = "";
         if (["active", "accepted", "agreed", "delivered", "ok", "resolved", "colisconnect_paye"].includes(key)) cls = "ok";
-        if (["pending", "in_transit", "open", "matched", "hidden", "verified"].includes(key)) cls = "warn";
+        if (["pending", "in_transit", "open", "matched", "hidden", "verified", "restreint"].includes(key)) cls = "warn";
         if (["canceled", "refused", "suspended", "blocked", "unverified", "voyageur_paye"].includes(key)) cls = "danger";
         return `<span class="status-badge ${cls}">${escapeHtml(label)}</span>`;
     }
@@ -281,6 +284,7 @@
             // is_active peut etre null/absent : on ne doit pas afficher « suspendu »
             // pour un compte simplement non renseigne.
             const active = !(u.isActive === false || u.isActive === 0 || u.isActive === "false");
+            const restreint = Boolean(u.restreint);
             const role = String(u.role || "user").toLowerCase();
             // Progression reelle (meme ponderation que CCCommon.getProfileCompletion)
             // au lieu du 50 % code en dur.
@@ -319,13 +323,17 @@
 <td>${escapeHtml(u.country || "-")}</td>
 <td>${escapeHtml(u.email || (u.id ? u.id.substring(0, 8) + "..." : "-"))}</td>
 <td>${statusBadge(role)}</td>
-<td>${statusBadge(active ? "active" : "suspended")} ${statusBadge(isVerified ? "verified" : "unverified")}</td>
+<td>${statusBadge(active ? "active" : "suspended")} ${restreint ? statusBadge("restreint") : ""} ${statusBadge(isVerified ? "verified" : "unverified")}</td>
 <td>${profileTypeSelect}</td>
 <td>${escapeHtml(activity)}</td>
 <td><div class="admin-actions">
 ${verifyBtn}
 <button class="btn primary sm" data-user-contact="${escapeHtml(u.id)}" data-user-name="${escapeHtml(u.fullName || u.full_name || "Utilisateur")}">Contacter</button>
-<button class="btn ghost sm" data-user-toggle="${escapeHtml(u.id)}" data-target-active="${active ? 0 : 1}">${active ? "Suspendre" : "Activer"}</button>
+${restreint
+    ? `<button class="btn warn sm" data-user-restriction="${escapeHtml(u.id)}" data-active="0">Lever la suspension</button>`
+    : (active
+        ? `<button class="btn ghost sm" data-user-restriction="${escapeHtml(u.id)}" data-active="1">Suspendre</button>`
+        : `<button class="btn ghost sm" data-user-toggle="${escapeHtml(u.id)}" data-target-active="1">Activer (connexion)</button>`)}
 <button class="btn ghost sm" data-user-role="${escapeHtml(u.id)}" data-target-role="${role === "admin" ? "user" : "admin"}">${role === "admin" ? "Retirer admin" : "Rendre admin"}</button>
 <button class="btn ghost sm" data-user-logout="${escapeHtml(u.id)}">Forcer logout</button>
 <button class="btn danger sm" data-user-delete="${escapeHtml(u.id)}">Supprimer</button>
@@ -869,6 +877,23 @@ ${agreementBtn}
                     : "Suspendre ce compte ? Il ne pourra plus se connecter tant qu'il reste suspendu.";
                 if (!window.confirm(ask)) return;
                 refreshAfterAction(() => api(`/api/admin/users/${id}/status`, { method: "PATCH", body: { isActive } }), "Statut utilisateur mis a jour.");
+                return;
+            }
+
+            // [SUSPENSION 16/12] Restreindre / lever : le MEME systeme que le litige.
+            // Le compte reste joignable (il peut repondre) mais ne publie plus.
+            const restriction = target.closest("[data-user-restriction]");
+            if (restriction) {
+                const id = restriction.getAttribute("data-user-restriction");
+                const actif = restriction.getAttribute("data-active") === "1";
+                const ask = actif
+                    ? "Restreindre ce compte ? Il pourra se connecter et lire, mais plus publier ni ecrire aux membres."
+                    : "Lever la suspension de ce compte ?";
+                if (!window.confirm(ask)) return;
+                refreshAfterAction(
+                    () => api(`/api/admin/users/${id}/status`, { method: "PATCH", body: { mode: actif ? "restreindre" : "lever" } }),
+                    actif ? "Compte restreint." : "Suspension levee."
+                );
                 return;
             }
 

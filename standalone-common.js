@@ -1390,17 +1390,25 @@
                 }
                 const idStatusMatch = path.match(/\/admin\/users\/([^\/\?]+)\/status/);
                 if (idStatusMatch && options.method === "PATCH") {
+                    // [SUSPENSION 16/12] Le bouton « Suspendre » de l'admin ne bloque
+                    // plus la connexion : il passe par le MEME systeme que le litige
+                    // (suspensions_litige -> droits retires, compte joignable).
+                    if (options.body.mode === "restreindre" || options.body.mode === "lever") {
+                        if (options.body.mode === "restreindre") {
+                            const { error } = await window.ccSupabase.rpc('cc_suspension_admin', {
+                                p_cible: idStatusMatch[1], p_motif: options.body.motif || 'suspension manuelle admin'
+                            });
+                            if (error) throw error;
+                        } else {
+                            const { error } = await window.ccSupabase.rpc('cc_suspension_lever', {
+                                p_cible: idStatusMatch[1], p_motif: options.body.motif || 'levee manuelle admin'
+                            });
+                            if (error) throw error;
+                        }
+                        return { success: true };
+                    }
                     const { error } = await window.ccSupabase.from('profiles').update({ is_active: !!options.body.isActive }).eq('id', idStatusMatch[1]);
                     if (error) throw error;
-                    // [SUSPENSION LITIGE] Remettre un compte actif doit aussi lever la
-                    // suspension posee par un litige, sinon la fiche « personne a risque »
-                    // reste ouverte alors que le compte est actif. La fonction verifie
-                    // elle-meme que l'appelant est admin (un client ne peut pas se lever seul).
-                    if (options.body.isActive) {
-                        try {
-                            await window.ccSupabase.rpc('cc_suspension_lever', { p_cible: idStatusMatch[1], p_motif: 'levee manuelle admin' });
-                        } catch (e) { /* pas de suspension : rien a lever */ }
-                    }
                     return { success: true };
                 }
                 const idRoleMatch = path.match(/\/admin\/users\/([^\/\?]+)\/role/);
@@ -1451,10 +1459,20 @@
                 const { data, error } = await query.order('created_at', { ascending: false });
                 if (error) throw error;
 
+                // [SUSPENSION 16/12] qui est restreint (litige ou decision admin) ?
+                // Lecture permise a l'admin par la policy suspensions_litige_lecture.
+                let restreints = new Set();
+                try {
+                    const { data: susp } = await window.ccSupabase
+                        .from('suspensions_litige').select('cible_id').eq('statut', 'suspendu');
+                    restreints = new Set((susp || []).map(s => s.cible_id));
+                } catch (e) { /* pas de table ou pas admin : liste sans etat */ }
+
                 const items = (data || []).map(u => ({
                     ...u,
                     fullName: u.full_name,
                     isActive: u.is_active,
+                    restreint: restreints.has(u.id),
                     isVerified: u.is_verified,
                     phoneNumber: u.phone_number,
                     email: u.email || "Utilisateur Supabase",
@@ -1917,10 +1935,44 @@
     // fait qu'AFFICHER cet etat ; les droits, eux, sont retires par les policies
     // RLS (cc_suspendu) : un client bricole ne rend pas la publication possible.
     let _minuterieSuspension = null;
+    let _observateurRestriction = null;
+
+    // Un compte restreint ne peut plus rien publier : on grise les boutons
+    // « Continuer » de TOUS les formulaires (offre, demande, modification) et on
+    // ecrit « Accès restreint ». La base refuse de toute facon l'ecriture (RLS) :
+    // ceci evite seulement de laisser remplir un formulaire pour rien.
+    function estRestreint() {
+        return Boolean(state.suspension && state.suspension.statut === "suspendu");
+    }
+
+    function appliquerRestrictionBoutons() {
+        if (!estRestreint()) return;
+        const boutons = document.querySelectorAll(".wizard-next, #demand-next");
+        boutons.forEach((b) => {
+            if (b.dataset.restreint === "1") return;
+            b.dataset.restreint = "1";
+            b.disabled = true;
+            b.setAttribute("aria-disabled", "true");
+            b.classList.add("cc-btn-restreint");
+            b.textContent = "Accès restreint";
+        });
+    }
+
+    function surveillerRestriction() {
+        if (_observateurRestriction || !estRestreint()) return;
+        // Les formulaires se construisent apres coup (modale de demande, wizard) :
+        // on re-applique a chaque fois qu'un bouton arrive dans la page.
+        _observateurRestriction = new MutationObserver(() => appliquerRestrictionBoutons());
+        _observateurRestriction.observe(document.body, { childList: true, subtree: true });
+        appliquerRestrictionBoutons();
+    }
+
     // Nettoyage des bannieres "orphelines" laissees par une conception precedente
     // du double appel : on les retire avant de reposer la vraie.
     function retirerBanniereSuspension() {
         document.querySelectorAll("#cc-suspension-banniere").forEach((n) => n.remove());
+        document.body.classList.remove("cc-banniere-active");
+        document.documentElement.style.removeProperty("--cc-banner-h");
         if (_minuterieSuspension) { clearInterval(_minuterieSuspension); _minuterieSuspension = null; }
     }
 
@@ -1951,7 +2003,8 @@
                 .maybeSingle();
             data = r && r.data;
         } catch (e) { return; }
-        if (!data) return;
+        state.suspension = data || null;
+        if (!data) { appliquerRestrictionBoutons(); return; }
 
         let el = document.getElementById("cc-suspension-banniere");
         if (!el) {
@@ -1972,12 +2025,23 @@
                 ' <a href="chat.html">Répondre dans le chat</a>';
         }
         if (el.parentNode !== document.body) document.body.insertBefore(el, document.body.firstChild);
+        // Banniere FIXE : elle reste a l'ecran pendant le scroll (sur mobile,
+        // `position: sticky` lachait des que la page defilait). On reserve sa
+        // hauteur sous elle pour ne rien masquer (--cc-banner-h).
+        const poserHauteur = () => {
+            const h = el.offsetHeight || 0;
+            document.documentElement.style.setProperty("--cc-banner-h", h + "px");
+            document.body.classList.add("cc-banniere-active");
+        };
+        poserHauteur();
+        window.addEventListener("resize", poserHauteur);
         const compte = el.querySelector(".cc-susp-compte");
         if (compte && data.statut === "en_attente") {
             _minuterieSuspension = setInterval(() => {
                 compte.textContent = _restantSuspension(data.echeance_le);
             }, 30000);
         }
+        surveillerRestriction();
     }
 
     function setSession(token, user) {
@@ -4192,6 +4256,7 @@
         getProfileCompletion,
         isProfileComplete,
         isUserVerified,
+        estRestreint,
         init,
         nextPath,
         escapeHtml,
