@@ -33,7 +33,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,700;0,800;1,700;1,800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="assets/flag-icons/css/flag-icons.min.css">
-    <link rel="stylesheet" href="style.css?v=20261218b">
+    <link rel="stylesheet" href="style.css?v=20261218c">
     <link rel="stylesheet" href="results-refonte.css?v=20261103a">
     <link rel="stylesheet" href="demand-modal.css?v=4">
 
@@ -48,7 +48,7 @@
     <script defer src="offer-card.js?v=20261208b"></script>
     <script defer src="results-card.js?v=20261208a"></script>
     <script defer src="demand-modal.js?v=20261216a"></script>
-    <script defer src="results.js?v=20261218b"></script>
+    <script defer src="results.js?v=20261218c"></script>
 </head>
 
 <body class="results-page">
@@ -236,6 +236,13 @@
 
     <div id="mobile-bottom-nav-root"></div>
 
+    <!-- 18/12/2026 — volet utilisateur « Personnes a risque » : bouton d'ajout
+         en bas a droite de l'ecran, visible uniquement dans la section. -->
+    <button type="button" id="risque-add-btn" class="cc-risque-add" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+        <span>Ajouter une personne à risque</span>
+    </button>
+
     <!-- Bouton flottant de filtres (mobile seulement) -->
     <button type="button" id="mobile-filter-trigger" class="cc-floating-filter" aria-haspopup="dialog" aria-controls="mobile-filter-sheet" aria-label="Rechercher et filtrer" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
@@ -420,6 +427,61 @@
                 <button type="button" id="cc-confirm-cancel" class="cc-btn cc-btn-secondary">Annuler</button>
                 <button type="button" id="cc-confirm-ok" class="cc-btn cc-btn-danger">Supprimer</button>
             </div>
+        </div>
+    </div>
+
+    <!-- 18/12/2026 — MODALE « AJOUTER UNE PERSONNE A RISQUE » (volet utilisateur).
+         Etape 1 : la personne est-elle sur la plateforme ? (2 portes)
+         Etape 2a (sur la plateforme) : renvoi vers le profil + litige (Retour / Compris)
+         Etape 2b (hors plateforme) : formulaire nom, numero, mail, nationalite, cause.
+         Le traitement de l'envoi (carte + base + admin en attente) vient a l'etape suivante. -->
+    <div id="risque-modal" class="cc-modal" hidden>
+        <div class="cc-modal-overlay" data-risque-close></div>
+        <div class="cc-modal-card cc-risque-modal-card" role="dialog" aria-modal="true" aria-labelledby="risque-modal-title" tabindex="-1">
+            <header class="cc-modal-head">
+                <h2 id="risque-modal-title">Ajouter une personne à risque</h2>
+                <button type="button" class="cc-icon-btn" id="risque-modal-close" aria-label="Fermer">&times;</button>
+            </header>
+            <div class="cc-modal-body">
+                <section class="cc-risque-step" data-risque-step="choix">
+                    <p class="cc-risque-avertissement"><strong>Vous allez ajouter une personne à risque.</strong> Si cette personne arrive à prouver son innocence, vous allez subir une pénalité qui peut aller jusqu'à votre bannissement de la plateforme.</p>
+                    <p class="cc-risque-question">La personne est :</p>
+                    <div class="cc-risque-choix">
+                        <button type="button" class="cc-btn cc-btn-secondary" data-risque-choix="plateforme">Sur la plateforme</button>
+                        <button type="button" class="cc-btn cc-btn-secondary" data-risque-choix="hors">Hors de la plateforme</button>
+                    </div>
+                </section>
+                <section class="cc-risque-step" data-risque-step="plateforme" hidden>
+                    <p class="cc-risque-texte">Veuillez vous rendre sur le profil de la personne (cliquer sur son nom, la carte de son offre ou sa demande), ensuite cliquer sur le bouton de litige et suivre la procédure.</p>
+                </section>
+                <section class="cc-risque-step" data-risque-step="hors" hidden>
+                    <div class="cc-field">
+                        <label for="risque-nom">Nom de la personne</label>
+                        <input id="risque-nom" type="text" maxlength="120" autocomplete="off" placeholder="Ex. Nom Prénom">
+                    </div>
+                    <div class="cc-field">
+                        <label for="risque-numero">Numéro de téléphone</label>
+                        <input id="risque-numero" type="tel" maxlength="40" autocomplete="off" placeholder="Ex. +221 77 000 00 00">
+                    </div>
+                    <div class="cc-field">
+                        <label for="risque-mail">Adresse e-mail</label>
+                        <input id="risque-mail" type="email" maxlength="160" autocomplete="off" placeholder="Ex. nom@exemple.com">
+                    </div>
+                    <div class="cc-field">
+                        <label for="risque-nationalite">Nationalité</label>
+                        <input id="risque-nationalite" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Sénégalaise">
+                    </div>
+                    <div class="cc-field">
+                        <label for="risque-cause">Cause de la dangerosité</label>
+                        <textarea id="risque-cause" rows="3" maxlength="1000" placeholder="Ex. Il a volé mon colis et a disparu"></textarea>
+                    </div>
+                </section>
+            </div>
+            <footer class="cc-modal-foot" id="risque-modal-foot" hidden>
+                <button type="button" class="cc-btn cc-btn-secondary" id="risque-retour" hidden>Retour</button>
+                <button type="button" class="cc-btn cc-btn-primary" id="risque-compris" hidden>Compris</button>
+                <button type="button" class="cc-btn cc-btn-primary" id="risque-envoyer" hidden>Envoyer</button>
+            </footer>
         </div>
     </div>
 

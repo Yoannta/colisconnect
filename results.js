@@ -64,6 +64,12 @@
         shell: $("results-shell"),
         headline: $("results-headline"),
         risqueBack: $("risque-back"),
+        risqueAdd: $("risque-add-btn"),
+        risqueModal: $("risque-modal"),
+        risqueFoot: $("risque-modal-foot"),
+        risqueRetour: $("risque-retour"),
+        risqueCompris: $("risque-compris"),
+        risqueEnvoyer: $("risque-envoyer"),
         subtitle: $("results-subtitle"),
         counter: $("results-counter"),
         demandCreate: $("demand-create-btn"),
@@ -954,6 +960,67 @@
         setBusy(false);
     }
 
+    // ─────────────────────────────────────────────────────────────
+    // Volet utilisateur « Ajouter une personne a risque » (18/12/2026)
+    // Etape 1 : la personne est-elle sur la plateforme ?
+    //  - sur la plateforme : renvoi vers le profil + le litige (Retour / Compris)
+    //  - hors plateforme : formulaire (nom, numero, mail, nationalite, cause)
+    // L'envoi en base / la section admin « en attente » viennent a l'etape suivante.
+    // ─────────────────────────────────────────────────────────────
+    function etapeRisque(nom) {
+        if (!els.risqueModal) return;
+        els.risqueModal.querySelectorAll("[data-risque-step]").forEach((step) => {
+            step.hidden = step.getAttribute("data-risque-step") !== nom;
+        });
+        if (els.risqueFoot) els.risqueFoot.hidden = nom === "choix";
+        if (els.risqueRetour) els.risqueRetour.hidden = nom === "choix";
+        if (els.risqueCompris) els.risqueCompris.hidden = nom !== "plateforme";
+        if (els.risqueEnvoyer) els.risqueEnvoyer.hidden = nom !== "hors";
+        const body = els.risqueModal.querySelector(".cc-modal-body");
+        if (body) body.scrollTop = 0;
+        const card = els.risqueModal.querySelector(".cc-modal-card");
+        if (card) card.focus({ preventScroll: true });
+    }
+
+    function ouvrirRisqueModal() {
+        if (!els.risqueModal) return;
+        etapeRisque("choix");
+        els.risqueModal.hidden = false;
+        document.documentElement.classList.add("cc-modal-open");
+        const card = els.risqueModal.querySelector(".cc-modal-card");
+        if (card) card.focus({ preventScroll: true });
+    }
+
+    function fermerRisqueModal() {
+        if (!els.risqueModal) return;
+        els.risqueModal.hidden = true;
+        document.documentElement.classList.remove("cc-modal-open");
+        els.risqueAdd?.focus({ preventScroll: true });
+    }
+
+    function bindRisqueModal() {
+        els.risqueAdd?.addEventListener("click", ouvrirRisqueModal);
+        els.risqueModal?.addEventListener("click", (event) => {
+            if (event.target.closest("[data-risque-close]") || event.target.closest("#risque-modal-close")) {
+                fermerRisqueModal();
+                return;
+            }
+            const choix = event.target.closest("[data-risque-choix]");
+            if (choix) {
+                etapeRisque(choix.getAttribute("data-risque-choix") === "plateforme" ? "plateforme" : "hors");
+            }
+        });
+        els.risqueRetour?.addEventListener("click", () => etapeRisque("choix"));
+        els.risqueCompris?.addEventListener("click", fermerRisqueModal);
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape") return;
+            if (els.risqueModal && !els.risqueModal.hidden) {
+                event.preventDefault();
+                fermerRisqueModal();
+            }
+        });
+    }
+
     function updateCounterAndTitle(filteredCount) {
         syncHeadline();
         setCounterCount(filteredCount);
@@ -1048,6 +1115,7 @@
         if (els.currencyWrap) els.currencyWrap.hidden = section === "risque";
         if (els.floating) els.floating.hidden = section === "risque";
         if (els.risqueBack) els.risqueBack.hidden = section !== "risque";
+        if (els.risqueAdd) els.risqueAdd.hidden = section !== "risque";
         if (els.resultsPanel) {
             const label = section === "risque" ? "results-headline"
                 : isMobile()
@@ -2098,6 +2166,7 @@
         bindSearchControls();
         bindSheet();
         bindDemandModal();
+        bindRisqueModal();
         bindCurrency();
         bindTheme();
         bindCalmMode();
