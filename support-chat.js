@@ -174,6 +174,16 @@
                     + echappe(m.action_cible) + '" data-litige="' + echappe(m.action_ref || "") + '">'
                     + 'Porter plainte en retour</button>';
             }
+            // 19/12/2026 — message lie a UNE publication de personne a risque :
+            // action_ref = id de LA publication (plusieurs publications possibles).
+            if (m.action === "risque" && m.action_ref) {
+                bouton = '<div class="chat-bubble-actions">'
+                    + '<button type="button" class="chat-bubble-action" data-modifier-risque="'
+                    + echappe(m.action_ref) + '">Modifier ma publication de risque</button>'
+                    + '<button type="button" class="chat-bubble-action" data-retirer-risque="'
+                    + echappe(m.action_ref) + '">Retirer ma publication de risque</button>'
+                    + '</div>';
+            }
             return '<div class="chat-msg-row ' + (moi ? "chat-msg-right" : "chat-msg-left") + '">'
                 + '<div class="' + (moi ? "chat-bubble-user" : "chat-bubble-traveler") + '">'
                 + echappe(m.texte).replace(/\n/g, "<br>")
@@ -450,6 +460,27 @@
         });
     }
 
+    /* ---------- retirer UNE publication de risque (celle du message cliqué) ---------- */
+    function retirerRisquePublication(ref, bouton) {
+        var sb = bd();
+        if (!sb || !ref) return;
+        var bloc = bouton && bouton.closest ? bouton.closest(".chat-bubble-actions") : null;
+        var boutons = bloc ? bloc.querySelectorAll("button") : null;
+        if (boutons) Array.prototype.forEach.call(boutons, function (b) { b.disabled = true; });
+        sb.rpc("cc_risque_retirer", { p_id: Number(ref) }).then(function (r) {
+            if (r && r.error) throw r.error;
+            if (bouton) bouton.disabled = true;
+            if (boutons) Array.prototype.forEach.call(boutons, function (b) { b.disabled = true; });
+            if (bloc) {
+                bloc.innerHTML = '<span class="chat-bubble-action" aria-disabled="true">Publication de risque retirée.</span>';
+            }
+        }).catch(function (e) {
+            console.error("[support] retrait publication risque impossible :", e);
+            if (boutons) Array.prototype.forEach.call(boutons, function (b) { b.disabled = false; });
+            alert("Retrait impossible : " + ((e && e.message) || "réessayez."));
+        });
+    }
+
     /* ---------- demarrage ---------- */
     function demarrer() {
         var sb = bd();
@@ -465,6 +496,15 @@
             var zone = el("support-messages");
             if (zone) {
                 zone.addEventListener("click", function (ev) {
+                    // 19/12/2026 — actions liees a UNE publication de risque (action_ref)
+                    var mr = ev.target && ev.target.closest ? ev.target.closest("[data-modifier-risque]") : null;
+                    if (mr) {
+                        ev.preventDefault();
+                        window.location.href = "results.html?modifierRisque=" + encodeURIComponent(mr.getAttribute("data-modifier-risque"));
+                        return;
+                    }
+                    var rr = ev.target && ev.target.closest ? ev.target.closest("[data-retirer-risque]") : null;
+                    if (rr) { ev.preventDefault(); retirerRisquePublication(rr.getAttribute("data-retirer-risque"), rr); return; }
                     var r = ev.target && ev.target.closest ? ev.target.closest("[data-retirer-plainte]") : null;
                     if (r) { ev.preventDefault(); ouvrirModale("retrait", r.getAttribute("data-retirer-plainte")); return; }
                     var c = ev.target && ev.target.closest ? ev.target.closest("[data-porter-plainte]") : null;

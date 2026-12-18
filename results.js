@@ -910,17 +910,10 @@
     }
 
     // ─────────────────────────────────────────────────────────────
-    // Personnes a risque — PROTOTYPE 18/12/2026 (donnees FICTIVES)
-    // La section vit dans la meme page results.html, comme Simple / Cargo / Demande.
-    // Branchement sur la vraie table suspensions_litige : etape suivante, apres la
-    // validation du rendu par Yoyo.
+    // Personnes a risque — 19/12/2026 : cartes REELLES.
+    // Source : RPC publique cc_risques_publics() (publications confirmees /
+    // etat « active » uniquement ; champs surs : nom, cause, pays).
     // ─────────────────────────────────────────────────────────────
-    const RISQUE_PROTOTYPE = [
-        { nom: "Awa Diop", raison: "Litige non résolu : colis déclaré perdu. Le message de l'équipe est resté sans réponse pendant 4 jours — compte suspendu." },
-        { nom: "Karim Bensaid", raison: "Paiement contesté après livraison. Relancé par chat et par e-mail pendant 4 jours sans aucune réponse." },
-        { nom: "Léa Martin", raison: "Litige pour colis endommagé non signalé. Compte suspendu à l'échéance des 4 jours sans réponse." }
-    ];
-
     function renderRisqueCard(personne) {
         // Reutilise le gabarit de la carte d'offre (cc3-card) : bulle d'initiale +
         // nom en haut, puis la raison en bas. getInitials vient de offer-card.js.
@@ -940,24 +933,51 @@
     </header>
     <div class="cc3-rule"></div>
     <section class="cc-risque-body">
-      <span class="cc-risque-label">Raison de la suspension</span>
-      <p class="cc-risque-raison">${esc(personne.raison)}</p>
+      <span class="cc-risque-label">Raison</span>
+      <p class="cc-risque-raison">${esc(personne.raison || personne.cause || "")}</p>
     </section>
   </article>
 </div>`;
     }
 
-    function renderRisque() {
-        if (!els.list) return;
-        const items = RISQUE_PROTOTYPE;
-        updateCounterAndTitle(items.length);
-        els.list.innerHTML = `<section class="cc-group" aria-label="Personnes à risque">
-            <div class="${OFFER_GRID_CLASS}">${items.map(renderRisqueCard).join("")}</div>
-        </section>`;
+    function afficherRisques(items, erreur) {
+        if (state.section !== "risque") return;
+        const liste = Array.isArray(items) ? items : [];
+        updateCounterAndTitle(liste.length);
         els.loadMore.hidden = true;
         els.loadMoreStatus.hidden = true;
+        if (!liste.length) {
+            els.list.innerHTML = `<div class="cc-empty" role="status">
+                <h2>${erreur ? "Impossible de charger les personnes à risque." : "Aucune personne à risque publiée pour le moment."}</h2>
+                <p>${erreur ? "Reessayez dans un instant." : "Les signalements confirmés par l'équipe apparaîtront ici."}</p>
+            </div>`;
+        } else {
+            const cartes = liste.map((r) => ({ nom: r.nom, raison: r.cause || r.raison || "", pays: r.pays || "" }));
+            els.list.innerHTML = `<section class="cc-group" aria-label="Personnes à risque">
+                <div class="${OFFER_GRID_CLASS}">${cartes.map(renderRisqueCard).join("")}</div>
+            </section>`;
+        }
         renderActiveChips();
         setBusy(false);
+    }
+
+    function renderRisque() {
+        if (!els.list) return;
+        els.loadMore.hidden = true;
+        els.loadMoreStatus.hidden = true;
+        const sb = window.ccSupabase;
+        if (!sb) { afficherRisques([]); return; }
+        els.list.innerHTML = skeletonHtml(3);
+        setCounter("Chargement…");
+        sb.rpc("cc_risques_publics").then((r) => {
+            if (state.section !== "risque") return;
+            if (r.error) throw r.error;
+            afficherRisques(r.data || []);
+        }).catch((error) => {
+            if (state.section !== "risque") return;
+            console.error("Chargement personnes a risque impossible :", error);
+            afficherRisques([], true);
+        });
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -985,6 +1005,7 @@
     // 18/12/2026 — Tous les champs obligatoires par defaut ; seul un « Je ne sais pas »
     // explicite (bouton) dispense le champ correspondant (demande Yoyo).
     const risqueSkip = { trajet: false, numero: false, mail: false };
+    let risqueEditionId = null;
 
     function paysRisqueConnu(valeur) {
         const cible = normalize(valeur).replace(/[^a-z0-9]/g, "");
@@ -1113,27 +1134,49 @@
             email: risqueSkip.mail ? null : ($("risque-mail")?.value.trim() || null),
             cause: $("risque-cause")?.value.trim() || ""
         };
+        const estModif = Number.isFinite(Number(risqueEditionId)) && Number(risqueEditionId) > 0;
         const bouton = els.risqueEnvoyer;
+        const texteBouton = estModif ? "Enregistrer les modifications" : "Envoyer";
         if (bouton) {
             bouton.disabled = true;
-            bouton.textContent = "Envoi…";
+            bouton.textContent = estModif ? "Enregistrement…" : "Envoi…";
         }
         try {
-            const { error } = await sb.from("personnes_risque").insert(payload);
-            if (error) throw error;
+            if (estModif) {
+                const { error } = await sb.rpc("cc_risque_modifier", {
+                    p_id: Number(risqueEditionId),
+                    p_nom: payload.nom,
+                    p_cause: payload.cause,
+                    p_nationalite: payload.nationalite,
+                    p_pays_depart: payload.pays_depart,
+                    p_pays_arrivee: payload.pays_arrivee,
+                    p_pays_inconnu: payload.pays_inconnu,
+                    p_telephone: payload.telephone,
+                    p_email: payload.email
+                });
+                if (error) throw error;
+            } else {
+                const { error } = await sb.from("personnes_risque").insert(payload);
+                if (error) throw error;
+            }
             etapeRisque("envoye");
         } catch (error) {
             console.error("Envoi personne a risque impossible :", error);
             showToast(error?.message || "Envoi impossible. Réessayez.", "error");
             if (bouton) {
                 bouton.disabled = false;
-                bouton.textContent = "Envoyer";
+                bouton.textContent = texteBouton;
             }
         }
     }
 
     function ouvrirRisqueModal() {
         if (!els.risqueModal) return;
+        risqueEditionId = null;
+        const titre = $("risque-modal-title");
+        if (titre) titre.textContent = "Ajouter une personne à risque";
+        const envTexte = $("risque-envoye-texte");
+        if (envTexte) envTexte.textContent = "Merci. Nous essaierons de contacter cette personne pour en savoir plus avant tout ajout à la liste.";
         reinitialiserRisqueForm();
         etapeRisque("choix");
         els.risqueModal.hidden = false;
@@ -1142,10 +1185,75 @@
         if (card) card.focus({ preventScroll: true });
     }
 
+    // 19/12/2026 — modification d'UNE publication de risque (bouton du message
+    // support lie par action_ref = id de la publication). La modale existante est
+    // reutilisee, pre-remplie via cc_risque_lire ; l'enregistrement passe par
+    // cc_risque_modifier (proprietaire seulement, statut remis en attente).
+    function ouvrirRisqueModification(id) {
+        if (!els.risqueModal) return;
+        const sb = window.ccSupabase;
+        const numId = Number(id);
+        if (!sb || !Number.isFinite(numId) || numId <= 0) {
+            showToast("Publication de risque introuvable.", "error");
+            return;
+        }
+        risqueEditionId = numId;
+        reinitialiserRisqueForm();
+        const titre = $("risque-modal-title");
+        if (titre) titre.textContent = "Modifier ma publication de risque";
+        const envTexte = $("risque-envoye-texte");
+        if (envTexte) envTexte.textContent = "Vos modifications ont été enregistrées.";
+        if (els.risqueEnvoyer) els.risqueEnvoyer.textContent = "Enregistrer les modifications";
+        els.risqueModal.hidden = false;
+        document.documentElement.classList.add("cc-modal-open");
+        etapeRisque("hors");
+        sb.rpc("cc_risque_lire", { p_id: numId }).then((r) => {
+            if (r.error) throw r.error;
+            const d = r.data;
+            if (!d || typeof d !== "object") throw new Error("Publication introuvable");
+            if ($("risque-nom")) $("risque-nom").value = d.nom || "";
+            if ($("risque-cause")) $("risque-cause").value = d.cause || "";
+            if (d.nationalite) {
+                modeRisquePays("nationalite");
+                if ($("risque-nationalite")) $("risque-nationalite").value = d.nationalite;
+            } else {
+                modeRisquePays("trajet");
+                if (d.pays_inconnu) {
+                    basculerRisqueSkip("trajet", true);
+                } else {
+                    if ($("risque-trajet-depart")) $("risque-trajet-depart").value = d.pays_depart || "";
+                    if ($("risque-trajet-arrivee")) $("risque-trajet-arrivee").value = d.pays_arrivee || "";
+                }
+            }
+            if (d.telephone) {
+                if ($("risque-numero")) $("risque-numero").value = d.telephone;
+            } else {
+                basculerRisqueSkip("numero", true);
+            }
+            if (d.email) {
+                if ($("risque-mail")) $("risque-mail").value = d.email;
+            } else {
+                basculerRisqueSkip("mail", true);
+            }
+        }).catch((error) => {
+            console.error("Lecture publication risque impossible :", error);
+            showToast(error?.message || "Publication introuvable.", "error");
+            fermerRisqueModal();
+        });
+    }
+
     function fermerRisqueModal() {
         if (!els.risqueModal) return;
         els.risqueModal.hidden = true;
         document.documentElement.classList.remove("cc-modal-open");
+        risqueEditionId = null;
+        try {
+            const url = new URL(window.location.href);
+            if (url.searchParams.has("modifierRisque")) {
+                url.searchParams.delete("modifierRisque");
+                window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+            }
+        } catch (e) { /* historique indisponible */ }
         els.risqueAdd?.focus({ preventScroll: true });
     }
 
@@ -2405,6 +2513,12 @@
 
         if (state.section === "demand") await loadDemands();
         else await loadOffers();
+
+        // 19/12/2026 — modification d'une publication depuis le chat support
+        const modRisque = new URLSearchParams(window.location.search).get("modifierRisque");
+        if (modRisque && /^\d+$/.test(modRisque)) {
+            window.setTimeout(() => ouvrirRisqueModification(modRisque), 250);
+        }
     }
 
     boot().catch((error) => {

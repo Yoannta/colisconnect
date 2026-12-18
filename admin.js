@@ -490,26 +490,44 @@ ${agreementBtn}
         return "nan";
     }
 
+    // 19/12/2026 — etat affiche : attente (creation), active (admin a confirme),
+    // supprimer (le client a retire SA publication ou l'admin a annule le risque).
+    function etatRisque(r) {
+        const s = String(r && (r.statut || r.etat) || "").toLowerCase();
+        if (s === "confirme" || s === "active") return "active";
+        if (s === "annule" || s === "supprimer") return "supprimer";
+        return "attente";
+    }
+
     function renderRisqueEnAttente(rows) {
         if (!els.risqueAttenteBody) return;
         const items = Array.isArray(rows) ? rows : [];
         state.risqueRows = items;
         if (!items.length) {
-            els.risqueAttenteBody.innerHTML = '<tr><td colspan="7">Aucune personne à risque en attente.</td></tr>';
+            els.risqueAttenteBody.innerHTML = '<tr><td colspan="8">Aucune personne à risque.</td></tr>';
             return;
         }
-        els.risqueAttenteBody.innerHTML = items.map((r) => `<tr>
+        els.risqueAttenteBody.innerHTML = items.map((r) => {
+            const etat = etatRisque(r);
+            const clsEtat = etat === "active" ? "ok" : etat === "supprimer" ? "danger" : "warn";
+            const id = escapeHtml(String(r.id));
+            const actions = etat === "attente"
+                ? `<button type="button" class="btn primary sm" data-risque-confirmer="${id}">Confirmer le risque</button>
+<button type="button" class="btn danger sm" data-risque-annuler="${id}">Annuler le risque</button>`
+                : etat === "active"
+                    ? `<button type="button" class="btn danger sm" data-risque-annuler="${id}">Annuler le risque</button>`
+                    : "—";
+            return `<tr>
 <td title="ID du client ayant rempli le formulaire">${escapeHtml(r.cree_par || "-")}</td>
 <td>${escapeHtml(r.nom || "-")}</td>
 <td>${escapeHtml(formatRisquePays(r))}</td>
 <td>${escapeHtml(r.telephone || "nan")}</td>
 <td>${escapeHtml(r.email || "nan")}</td>
-<td><button type="button" class="btn ghost sm" data-risque-voir="${escapeHtml(String(r.id))}">Voir la cause</button></td>
-<td><div class="admin-actions">
-<button type="button" class="btn primary sm" data-risque-confirmer="${escapeHtml(String(r.id))}">Confirmer le risque</button>
-<button type="button" class="btn danger sm" data-risque-annuler="${escapeHtml(String(r.id))}">Annuler le risque</button>
-</div></td>
-</tr>`).join("\n");
+<td><button type="button" class="btn ghost sm" data-risque-voir="${id}">Voir la cause</button></td>
+<td><span class="status-badge ${clsEtat}">${escapeHtml(etat)}</span></td>
+<td><div class="admin-actions">${actions}</div></td>
+</tr>`;
+        }).join("\n");
     }
 
     async function chargerRisqueEnAttente() {
@@ -517,7 +535,6 @@ ${agreementBtn}
         const { data, error } = await window.ccSupabase
             .from("personnes_risque")
             .select("id, source, statut, cree_par, cible_id, nom, nationalite, pays_depart, pays_arrivee, pays_inconnu, telephone, email, cause, created_at")
-            .eq("statut", "en_attente")
             .order("created_at", { ascending: true });
         if (error) throw error;
         return data || [];
@@ -541,14 +558,16 @@ ${agreementBtn}
             return Promise.resolve();
         }
         return refreshAfterAction(async () => {
-            const { data, error } = await window.ccSupabase
+            let q = window.ccSupabase
                 .from("personnes_risque")
                 .update({ statut, traite_le: new Date().toISOString(), traite_par: state.user.id })
-                .eq("id", Number(id))
-                .eq("statut", "en_attente")
-                .select("id");
+                .eq("id", Number(id));
+            // Confirmer seulement une publication en attente ; Annuler accepte
+            // aussi une publication deja active (etat -> supprimer).
+            q = statut === "confirme" ? q.eq("statut", "en_attente") : q.in("statut", ["en_attente", "confirme"]);
+            const { data, error } = await q.select("id");
             if (error) throw error;
-            if (!data || !data.length) throw new Error("Mise a jour refusee (droits admin ou ligne deja traitee).");
+            if (!data || !data.length) throw new Error("Mise a jour refusee (droits admin ou etat incompatible).");
         }, message);
     }
 
