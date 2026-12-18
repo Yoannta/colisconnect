@@ -8,7 +8,10 @@
         offersPendingOnly: false,
         loading: false,
         loadingAi: false,
-        risqueRows: []
+        userRows: [],
+        risqueRows: [],
+        risqueSearch: "",
+        risqueTarget: null
     };
 
     const els = {
@@ -61,10 +64,18 @@
 
         risqueAttenteBody: document.getElementById("admin-risque-attente-body"),
         risqueRefreshBtn: document.getElementById("admin-risque-refresh"),
+        risqueSearch: document.getElementById("admin-risque-search"),
         risqueCauseModal: document.getElementById("risque-cause-modal"),
         risqueCauseClose: document.getElementById("risque-cause-close"),
         risqueCauseNom: document.getElementById("risque-cause-nom"),
         risqueCauseTexte: document.getElementById("risque-cause-texte"),
+        risqueAddModal: document.getElementById("admin-risque-add-modal"),
+        risqueAddClose: document.getElementById("admin-risque-add-close"),
+        risqueAddNom: document.getElementById("admin-risque-add-nom"),
+        risqueAddCause: document.getElementById("admin-risque-add-cause"),
+        risqueAddErreur: document.getElementById("admin-risque-add-erreur"),
+        risqueAddCancel: document.getElementById("admin-risque-add-cancel"),
+        risqueAddSubmit: document.getElementById("admin-risque-add-submit"),
 
         aiBadge: document.getElementById("admin-ai-badge"),
         aiLogsBody: document.getElementById("admin-ai-logs-body"),
@@ -274,9 +285,19 @@
         els.analytics.innerHTML = points.map((item) => `<article class="mini-bar"><span class="day">${escapeHtml(item.day)}</span><span class="val">U:${escapeHtml(item.users)}</span><span class="val">O:${escapeHtml(item.offers)}</span><span class="val">C:${escapeHtml(item.conversations)}</span><span class="val">A:${escapeHtml(item.agreements)}</span></article>`).join("\n");
     }
 
+    // 19/12/2026 — une personne peut avoir un risque actif (admin ou litige)
+    // rattache a son profil : bouton Risque eclaire + ligne RISQUE ID dans Activite.
+    function risquesPourCible(cibleId) {
+        return (state.risqueRows || []).filter((r) =>
+            String(r.cible_id || "") === String(cibleId || "") &&
+            String(r.statut || "").toLowerCase() !== "annule"
+        );
+    }
+
     function renderUsers(resp) {
         if (!els.usersBody) return;
         const users = Array.isArray(resp?.items) ? resp.items : [];
+        state.userRows = users;
         if (!users.length) {
             els.usersBody.innerHTML = '<tr><td colspan="9">Aucun utilisateur.</td></tr>';
             return;
@@ -304,6 +325,11 @@
             if (!(u.identity_document || u.identityDocument)) missingFields.push("identityDocument");
             const missing = formatMissingFields(missingFields);
             const activity = `Offres:${u.offersCount || 0} | Reserv:${u.reservationsCount || 0} | Chats:${u.conversationsCount || 0} | Last:${fmtDateTime(u.lastSeenAt)}`;
+            const risques = risquesPourCible(u.id);
+            const risqueActif = risques.length > 0;
+            const lignesRisque = risques.map((r) => `RISQUE ID : ${escapeHtml(String(r.id))}`).join("<br>");
+            const activityHtml = `${escapeHtml(activity)}${lignesRisque ? `<br><span class="admin-risque-id">${lignesRisque}</span>` : ""}`;
+            const risqueTitle = risqueActif ? ` title="Risque actif — RISQUE ID : ${escapeHtml(String(risques[0].id))}"` : "";
 
             const verifyBtn = isVerified
                 ? `<button class="btn ghost sm" data-user-verify="${escapeHtml(u.id)}" data-target-verified="0">Desapprouver</button>`
@@ -328,10 +354,11 @@
 <td>${statusBadge(role)}</td>
 <td>${statusBadge(active ? "active" : "suspended")} ${restreint ? statusBadge("restreint") : ""} ${statusBadge(isVerified ? "verified" : "unverified")}</td>
 <td>${profileTypeSelect}</td>
-<td>${escapeHtml(activity)}</td>
+<td>${activityHtml}</td>
 <td><div class="admin-actions">
 ${verifyBtn}
 <button class="btn primary sm" data-user-contact="${escapeHtml(u.id)}" data-user-name="${escapeHtml(u.fullName || u.full_name || "Utilisateur")}">Contacter</button>
+<button class="btn ghost sm admin-risque-btn${risqueActif ? " is-active" : ""}" data-user-risque="${escapeHtml(u.id)}" aria-pressed="${risqueActif ? "true" : "false"}"${risqueTitle}>Risque</button>
 ${restreint
     ? `<button class="btn warn sm" data-user-restriction="${escapeHtml(u.id)}" data-active="0">Lever la suspension</button>`
     : (active
@@ -504,12 +531,45 @@ ${agreementBtn}
         return "attente";
     }
 
+    function valeurRisqueOu(v, fallback) {
+        const s = String(v === null || v === undefined ? "" : v).trim();
+        return s && s.toLowerCase() !== "nan" && s.toLowerCase() !== "null" ? s : fallback;
+    }
+
+    function normaliserTexteRisque(v) {
+        return String(v || "").trim().toLowerCase()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function filtrerRisques(rows) {
+        const q = normaliserTexteRisque(state.risqueSearch);
+        if (!q) return rows;
+        const qDigits = q.replace(/\D/g, "");
+        const qId = q.replace(/^#/, "");
+        return rows.filter((r) => {
+            const nom = normaliserTexteRisque(r.nom);
+            const id = String(r.id === null || r.id === undefined ? "" : r.id).toLowerCase();
+            const tel = String(r.telephone || "").replace(/\D/g, "");
+            if (nom.includes(q)) return true;
+            if (id.includes(qId)) return true;
+            if (qDigits && tel && tel.includes(qDigits)) return true;
+            return false;
+        });
+    }
+
     function renderRisqueEnAttente(rows) {
+        state.risqueRows = Array.isArray(rows) ? rows : [];
+        peindreRisqueEnAttente();
+    }
+
+    function peindreRisqueEnAttente() {
         if (!els.risqueAttenteBody) return;
-        const items = Array.isArray(rows) ? rows : [];
-        state.risqueRows = items;
+        const items = filtrerRisques(state.risqueRows || []);
         if (!items.length) {
-            els.risqueAttenteBody.innerHTML = '<tr><td colspan="8">Aucune personne à risque.</td></tr>';
+            const msg = String(state.risqueSearch || "").trim()
+                ? "Aucun résultat pour cette recherche."
+                : "Aucune personne à risque.";
+            els.risqueAttenteBody.innerHTML = `<tr><td colspan="8">${escapeHtml(msg)}</td></tr>`;
             return;
         }
         els.risqueAttenteBody.innerHTML = items.map((r) => {
@@ -522,12 +582,12 @@ ${agreementBtn}
                 : etat === "active"
                     ? `<button type="button" class="btn danger sm" data-risque-annuler="${id}">Annuler le risque</button>`
                     : `<button type="button" class="btn warn sm" data-risque-retablir="${id}">Rétablir le risque</button>`;
-            return `<tr>
+            return `<tr data-risque-id="${id}">
 <td title="ID du client ayant rempli le formulaire">${escapeHtml(r.cree_par || "-")}</td>
 <td>${escapeHtml(r.nom || "-")}</td>
 <td>${escapeHtml(formatRisquePays(r))}</td>
-<td>${escapeHtml(r.telephone || "nan")}</td>
-<td>${escapeHtml(r.email || "nan")}</td>
+<td>${escapeHtml(valeurRisqueOu(r.telephone, "inconnu"))}</td>
+<td>${escapeHtml(valeurRisqueOu(r.email, "nan"))}</td>
 <td><button type="button" class="btn ghost sm" data-risque-voir="${id}">Voir la cause</button></td>
 <td><span class="status-badge ${clsEtat}">${escapeHtml(etat)}</span></td>
 <td><div class="admin-actions">${actions}</div></td>
@@ -555,6 +615,84 @@ ${agreementBtn}
 
     function fermerCauseRisque() {
         els.risqueCauseModal?.classList.add("hidden");
+    }
+
+    // 19/12/2026 — action « Risque » de la section Utilisateurs : modale de cause,
+    // puis RPC cc_risque_admin (source admin, statut en_attente) avec les infos du profil.
+    function ouvrirAjoutRisque(user) {
+        if (!els.risqueAddModal || !user) return;
+        state.risqueTarget = user;
+        const nom = user.fullName || user.full_name || "Utilisateur";
+        const mail = String(user.email || "").trim();
+        if (els.risqueAddNom) els.risqueAddNom.textContent = mail ? `${nom} — ${mail}` : nom;
+        if (els.risqueAddCause) {
+            els.risqueAddCause.value = "";
+            els.risqueAddCause.classList.remove("is-invalid");
+        }
+        if (els.risqueAddErreur) {
+            els.risqueAddErreur.textContent = "La cause est obligatoire.";
+            els.risqueAddErreur.hidden = true;
+        }
+        if (els.risqueAddSubmit) {
+            els.risqueAddSubmit.disabled = false;
+            els.risqueAddSubmit.textContent = "Publier le risque";
+        }
+        els.risqueAddModal.classList.remove("hidden");
+        els.risqueAddCause?.focus();
+    }
+
+    function fermerAjoutRisque() {
+        els.risqueAddModal?.classList.add("hidden");
+        state.risqueTarget = null;
+    }
+
+    async function validerAjoutRisque() {
+        const user = state.risqueTarget;
+        if (!user) return;
+        const cause = String(els.risqueAddCause?.value || "").trim();
+        if (!cause) {
+            if (els.risqueAddErreur) {
+                els.risqueAddErreur.textContent = "La cause est obligatoire.";
+                els.risqueAddErreur.hidden = false;
+            }
+            els.risqueAddCause?.classList.add("is-invalid");
+            els.risqueAddCause?.focus();
+            return;
+        }
+        if (!window.ccSupabase?.rpc) {
+            showToast("Supabase indisponible.");
+            return;
+        }
+        if (els.risqueAddSubmit) {
+            els.risqueAddSubmit.disabled = true;
+            els.risqueAddSubmit.textContent = "Publication…";
+        }
+        try {
+            const { data, error } = await window.ccSupabase.rpc("cc_risque_admin", {
+                p_cible: user.id,
+                p_cause: cause,
+                p_nom: user.fullName || user.full_name || "",
+                p_email: user.email || "",
+                p_telephone: user.phoneNumber || user.phone_number || user.phone_number_2 || "",
+                p_nationalite: user.country || ""
+            });
+            if (error) throw error;
+            const row = Array.isArray(data) ? data[0] : data;
+            fermerAjoutRisque();
+            showToast(row && row.id ? `Risque ajouté — RISQUE ID : ${row.id}` : "Risque ajouté.");
+            await loadAll();
+        } catch (error) {
+            if (els.risqueAddErreur) {
+                els.risqueAddErreur.textContent = error?.message || "Publication impossible.";
+                els.risqueAddErreur.hidden = false;
+            }
+            showToast(error?.message || "Publication du risque impossible.");
+        } finally {
+            if (els.risqueAddSubmit) {
+                els.risqueAddSubmit.disabled = false;
+                els.risqueAddSubmit.textContent = "Publier le risque";
+            }
+        }
     }
 
     function majRisqueStatut(id, statut, message) {
@@ -655,6 +793,7 @@ ${agreementBtn}
             const platformQrData = value(9, {});
             const risqueData = value(10, []);
             const aiLogs = value(11, []);
+            state.risqueRows = Array.isArray(risqueData) ? risqueData : [];
 
             renderOverview(overview || {});
             renderAnalytics(analytics || {});
@@ -839,6 +978,10 @@ ${agreementBtn}
         els.refreshBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur.")));
         els.reloadAnalyticsBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur analytics.")));
         els.risqueRefreshBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur personnes a risque.")));
+        els.risqueSearch?.addEventListener("input", () => {
+            state.risqueSearch = String(els.risqueSearch.value || "");
+            peindreRisqueEnAttente();
+        });
         els.risqueAttenteBody?.addEventListener("click", (event) => {
             const target = event.target instanceof Element ? event.target : event.target?.parentElement;
             if (!target) return;
@@ -873,8 +1016,23 @@ ${agreementBtn}
         els.risqueCauseModal?.addEventListener("click", (event) => {
             if (event.target === els.risqueCauseModal) fermerCauseRisque();
         });
+        els.risqueAddClose?.addEventListener("click", fermerAjoutRisque);
+        els.risqueAddCancel?.addEventListener("click", fermerAjoutRisque);
+        els.risqueAddSubmit?.addEventListener("click", validerAjoutRisque);
+        els.risqueAddModal?.addEventListener("click", (event) => {
+            if (event.target === els.risqueAddModal) fermerAjoutRisque();
+        });
+        els.risqueAddCause?.addEventListener("input", () => {
+            els.risqueAddCause.classList.remove("is-invalid");
+            if (els.risqueAddErreur) els.risqueAddErreur.hidden = true;
+        });
         document.addEventListener("keydown", (event) => {
-            if (event.key === "Escape" && els.risqueCauseModal && !els.risqueCauseModal.classList.contains("hidden")) {
+            if (event.key !== "Escape") return;
+            if (els.risqueAddModal && !els.risqueAddModal.classList.contains("hidden")) {
+                fermerAjoutRisque();
+                return;
+            }
+            if (els.risqueCauseModal && !els.risqueCauseModal.classList.contains("hidden")) {
                 fermerCauseRisque();
             }
         });
@@ -944,6 +1102,18 @@ ${agreementBtn}
         els.usersBody?.addEventListener("click", (event) => {
             const target = event.target;
 
+            const userRisque = target.closest("[data-user-risque]");
+            if (userRisque) {
+                const id = userRisque.getAttribute("data-user-risque");
+                const risques = risquesPourCible(id);
+                if (risques.length) {
+                    showToast(`Cette personne a déjà un risque (RISQUE ID : ${risques[0].id}).`);
+                    return;
+                }
+                const user = (state.userRows || []).find((u) => String(u.id) === String(id));
+                if (user) ouvrirAjoutRisque(user);
+                return;
+            }
 
             const verify = target.closest("[data-user-verify]");
             if (verify) {

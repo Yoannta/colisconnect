@@ -971,8 +971,8 @@
         const chiffres = num.replace(/\D/g, "");
         const prefixe = ind ? `${ind} ` : "";
         if (!chiffres) return `${prefixe}${num}`.trim();
-        if (chiffres.length <= 3) return `${prefixe}${chiffres}`;
-        return `${prefixe}${chiffres.slice(0, 3)}${"*".repeat(chiffres.length - 3)}`;
+        if (chiffres.length <= 4) return `${prefixe}${chiffres}`;
+        return `${prefixe}${chiffres.slice(0, 3)}${"*".repeat(chiffres.length - 4)}${chiffres.slice(-1)}`;
     }
 
     function lieuRisque(p) {

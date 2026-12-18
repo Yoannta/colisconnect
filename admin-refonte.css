@@ -726,3 +726,70 @@
     white-space: pre-wrap;
     word-break: break-word;
 }
+
+
+/* 19/12/2026 — action « Risque » (section Utilisateurs), recherche et modale de cause. */
+.admin-ops #admin-risque-search {
+    min-width: 230px;
+}
+.admin-ops .admin-actions .btn.admin-risque-btn.is-active {
+    background: linear-gradient(120deg, #f97316, #fb923c);
+    border-color: rgba(251, 146, 60, 0.92);
+    color: #fff7ed;
+    box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.45), 0 0 14px rgba(249, 115, 22, 0.5);
+}
+.admin-ops .admin-actions .btn.admin-risque-btn.is-active:hover {
+    background: linear-gradient(120deg, #fb923c, #fdba74);
+}
+.admin-ops .admin-risque-id {
+    display: inline-block;
+    margin-top: 4px;
+    color: #ffd9b0;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.admin-ops #admin-risque-add-modal .modal-card.admin-risque-add-card {
+    width: min(540px, calc(100vw - 24px));
+    padding: 20px;
+    border-radius: 16px;
+    border: 1px solid var(--adm-border);
+    background: linear-gradient(170deg, rgba(15, 34, 72, 0.98), rgba(9, 19, 43, 0.98));
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.admin-ops #admin-risque-add-modal h3 {
+    margin: 0 0 8px;
+    padding-right: 44px;
+    color: #f8fbff;
+    font-size: 1.05rem;
+    line-height: 1.15;
+}
+.admin-ops .admin-risque-add-label {
+    display: block;
+    margin: 12px 0 6px;
+    color: #cfe0ff;
+    font-size: 0.85rem;
+    line-height: 1.35;
+}
+.admin-ops #admin-risque-add-cause {
+    width: 100%;
+    min-height: 110px;
+    resize: vertical;
+    line-height: 1.5;
+    color: #e6efff;
+    box-sizing: border-box;
+}
+.admin-ops #admin-risque-add-cause.is-invalid {
+    border-color: rgba(239, 68, 68, 0.8);
+    box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.45);
+}
+.admin-ops .admin-risque-add-erreur {
+    margin: 8px 0 0;
+    color: #ffc9c9;
+    font-size: 0.82rem;
+}
+.admin-ops .admin-risque-add-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
