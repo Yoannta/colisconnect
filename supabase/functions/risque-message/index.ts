@@ -4,12 +4,15 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 //   1. action vide   : appel par le trigger apres insertion (source=client).
 //                      Message initial LIA + action='risque' (Modifier/Retirer).
 //   2. action=retirer: client proprietaire + raison >= 5 caracteres.
-//                      statut -> 'annule' (+ raison_retrait) ; efface l'action des
-//                      anciens messages de CETTE publication ; nouveau message LIA
-//                      avec bouton 'Republier ma publication de risque'
-//                      (action='risque_republier', action_ref=id).
-//   3. action=republier : client proprietaire d'une publication annulee.
-//                      statut -> 'en_attente' (meme id, pas de nouvelle publication) ;
+//                      statut -> 'annule', supprime_par='user' (+ raison_retrait) ;
+//                      si supprime_par='admin', l'etat reste verrouille (aucun
+//                      changement) et un message fixe sans bouton Republier est poste.
+//                      Sinon : efface l'action des anciens messages de CETTE
+//                      publication ; nouveau message LIA avec bouton
+//                      'Republier ma publication de risque' (action='risque_republier').
+//   3. action=republier : client proprietaire d'une publication annulee par le user.
+//                      refuse si supprime_par='admin' ; sinon statut -> 'en_attente',
+//                      supprime_par=null (meme id, pas de nouvelle publication) ;
 //                      efface l'action des anciens messages ; nouveau message LIA
 //                      avec les 2 boutons Modifier/Retirer (action='risque').
 
@@ -197,7 +200,7 @@ Deno.serve(async (req) => {
     if (!user) return rep({ success: false, erreur: "connexion requise" }, 401);
 
     const { data: r, error: er } = await admin.from("personnes_risque")
-      .select("id, source, statut, cree_par, nom, cause, raison_retrait")
+      .select("id, source, statut, supprime_par, cree_par, nom, cause, raison_retrait")
       .eq("id", risqueId).maybeSingle();
     if (er) throw er;
     if (!r) return rep({ success: false, erreur: "publication introuvable" }, 404);
@@ -212,11 +215,26 @@ Deno.serve(async (req) => {
       if (raison.length < 5) {
         return rep({ success: false, erreur: "Merci d'indiquer la raison du retrait (au moins 5 caractères)." });
       }
+      // 19/12/2026 — publication supprimee par l'admin : le user peut cliquer
+      // Retirer, mais l'etat reste celui pose par l'admin (aucun changement de
+      // statut ni de supprime_par, aucun bouton Republier).
+      if (String(r.supprime_par || "").toLowerCase() === "admin") {
+        await admin.from("support_messages").update({ action: null })
+          .eq("action_ref", String(risqueId)).in("action", ["risque", "risque_republier"]);
+        const texte = `Cette publication de risque a déjà été retirée par l'équipe ColisConnect. Son état reste « supprimer par admin » et ne peut pas être changé.\n\nRéférence de votre publication : ${ref}\nL'équipe ColisConnect`;
+        const { error: em } = await admin.from("support_messages").insert({
+          thread_id: fil, auteur: "equipe", texte, lu_equipe: true,
+        });
+        if (em) return rep({ success: false, erreur: em.message }, 500);
+        await admin.from("support_threads").update({ updated_at: new Date().toISOString() }).eq("id", fil);
+        return rep({ success: true, action: "retirer", risque_id: risqueId, reference: ref,
+                     statut: "annule", supprime_par: "admin", inchange: true });
+      }
       if (!["en_attente", "confirme"].includes(String(r.statut))) {
         return rep({ success: false, erreur: "Cette publication est déjà retirée." });
       }
       const { error: eu } = await admin.from("personnes_risque").update({
-        statut: "annule", raison_retrait: raison,
+        statut: "annule", supprime_par: "user", raison_retrait: raison,
         traite_le: new Date().toISOString(), traite_par: null,
       }).eq("id", risqueId);
       if (eu) throw eu;
@@ -234,15 +252,20 @@ Deno.serve(async (req) => {
       });
       if (em) return rep({ success: false, erreur: em.message }, 500);
       await admin.from("support_threads").update({ updated_at: new Date().toISOString() }).eq("id", fil);
-      return rep({ success: true, action: "retirer", risque_id: risqueId, reference: ref, statut: "annule", par: redige.par });
+      return rep({ success: true, action: "retirer", risque_id: risqueId, reference: ref, statut: "annule", supprime_par: "user", par: redige.par });
     }
 
     // action === "republier" : MEME publication (meme id) remise en attente.
     if (String(r.statut) !== "annule") {
       return rep({ success: false, erreur: "Cette publication n'est pas retirée." });
     }
+    // 19/12/2026 — une suppression posee par l'admin ne peut jamais etre levee
+    // par le user (quel que soit le bouton sur lequel il appuie).
+    if (String(r.supprime_par || "").toLowerCase() === "admin") {
+      return rep({ success: false, erreur: "Cette publication a été retirée par l'équipe ColisConnect : elle ne peut pas être republiée." });
+    }
     const { error: eu } = await admin.from("personnes_risque").update({
-      statut: "en_attente", traite_le: null, traite_par: null, raison_retrait: null,
+      statut: "en_attente", supprime_par: null, traite_le: null, traite_par: null, raison_retrait: null,
     }).eq("id", risqueId);
     if (eu) throw eu;
     await admin.from("support_messages").update({ action: null })

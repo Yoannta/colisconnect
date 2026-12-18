@@ -491,11 +491,16 @@ ${agreementBtn}
     }
 
     // 19/12/2026 — etat affiche : attente (creation), active (admin a confirme),
-    // supprimer (le client a retire SA publication ou l'admin a annule le risque).
+    // supprimer par admin (l'admin a annule le risque) ou supprimer par user
+    // (le client a retire SA publication). L'origine vient de supprime_par.
     function etatRisque(r) {
         const s = String(r && (r.statut || r.etat) || "").toLowerCase();
         if (s === "confirme" || s === "active") return "active";
-        if (s === "annule" || s === "supprimer") return "supprimer";
+        if (s === "annule" || s === "supprimer") {
+            return String(r && r.supprime_par || "").toLowerCase() === "admin"
+                ? "supprimer par admin"
+                : "supprimer par user";
+        }
         return "attente";
     }
 
@@ -509,7 +514,7 @@ ${agreementBtn}
         }
         els.risqueAttenteBody.innerHTML = items.map((r) => {
             const etat = etatRisque(r);
-            const clsEtat = etat === "active" ? "ok" : etat === "supprimer" ? "danger" : "warn";
+            const clsEtat = etat === "active" ? "ok" : etat.indexOf("supprimer") === 0 ? "danger" : "warn";
             const id = escapeHtml(String(r.id));
             const actions = etat === "attente"
                 ? `<button type="button" class="btn primary sm" data-risque-confirmer="${id}">Confirmer le risque</button>
@@ -534,7 +539,7 @@ ${agreementBtn}
         if (!window.ccSupabase) throw new Error("Supabase indisponible");
         const { data, error } = await window.ccSupabase
             .from("personnes_risque")
-            .select("id, source, statut, cree_par, cible_id, nom, nationalite, pays_depart, pays_arrivee, pays_inconnu, telephone, email, cause, created_at")
+            .select("id, source, statut, supprime_par, cree_par, cible_id, nom, nationalite, pays_depart, pays_arrivee, pays_inconnu, telephone, email, cause, created_at")
             .order("created_at", { ascending: true });
         if (error) throw error;
         return data || [];
@@ -557,12 +562,15 @@ ${agreementBtn}
             showToast("Session admin requise.");
             return Promise.resolve();
         }
-        // 19/12/2026 — Retablir : supprimer -> attente (ne publie pas), comme un
-        // retour arriere d'etat ; Confirmer seulement depuis attente ; Annuler depuis
-        // attente/active.
+        // 19/12/2026 — Retablir : supprimer (admin ou user) -> attente (ne publie
+        // pas), comme un retour arriere d'etat ; Confirmer seulement depuis attente ;
+        // Annuler depuis attente/active pose supprime_par='admin' (verrou cote user).
+        const maintenant = new Date().toISOString();
         const patch = statut === "en_attente"
-            ? { statut: "en_attente", traite_le: null, traite_par: null }
-            : { statut, traite_le: new Date().toISOString(), traite_par: state.user.id };
+            ? { statut: "en_attente", traite_le: null, traite_par: null, supprime_par: null, raison_retrait: null }
+            : statut === "annule"
+                ? { statut: "annule", supprime_par: "admin", traite_le: maintenant, traite_par: state.user.id }
+                : { statut: "confirme", supprime_par: null, raison_retrait: null, traite_le: maintenant, traite_par: state.user.id };
         return refreshAfterAction(async () => {
             let q = window.ccSupabase
                 .from("personnes_risque")
