@@ -73,6 +73,9 @@
         currencyMenu: $("currency-menu"),
         currencySearch: $("currency-search-input"),
         currencyList: $("currency-options-list"),
+        switchDesktop: document.querySelector(".cc-switch-desktop"),
+        switchMobile: document.querySelector(".cc-switch-mobile"),
+        currencyWrap: $("currency-wrap"),
         desktopTabs: [$("tab-traveler"), $("tab-cargo"), $("tab-demand")],
         mobileTabs: [$("mobile-tab-traveler"), $("mobile-tab-demand")],
         subSwitch: $("sub-switch"),
@@ -1037,6 +1040,12 @@
         if (els.searchOptions) els.searchOptions.hidden = section === "demand";
         if (els.demandCreate) els.demandCreate.hidden = section !== "demand";
         if (els.demandCreateMobile) els.demandCreateMobile.hidden = section !== "demand";
+        // 18/12/2026 — dans la section « Personnes a risque » on ne voit ni le
+        // switch de section ni le selecteur de devise (demande Yoyo) : le retour
+        // passe par la fleche. La regle [hidden] de results-refonte les masque.
+        if (els.switchDesktop) els.switchDesktop.hidden = section === "risque";
+        if (els.switchMobile) els.switchMobile.hidden = section === "risque";
+        if (els.currencyWrap) els.currencyWrap.hidden = section === "risque";
         if (els.floating) els.floating.hidden = section === "risque";
         if (els.risqueBack) els.risqueBack.hidden = section !== "risque";
         if (els.resultsPanel) {
@@ -1669,6 +1678,7 @@
         if (els.currencyValue) els.currencyValue.textContent = currencyAcronym(code);
         closeCurrencyMenu({ focusTrigger: true });
         if (state.section === "demand") renderDemands();
+        else if (state.section === "risque") renderRisque();
         else renderOffers();
     }
 

@@ -16,7 +16,7 @@
     "use strict";
 
     var el = function (id) { return document.getElementById(id); };
-    var etat = { user: null, thread: null, threads: [], ouvert: false, timer: null };
+    var etat = { user: null, thread: null, threads: [], ouvert: false, timer: null, mobileAvant: null };
 
     function echappe(t) {
         return String(t == null ? "" : t)
@@ -213,8 +213,21 @@
         // redevenaient invisibles (« dehors on voit les messages, dedans rien »).
         // La visibilite de la zone et du champ est assuree par le CSS du panneau
         // (#support-panel), pas par une classe du body.
+        // Mobile (<= 800 px) : chat.js amene un panneau a l'ecran en posant
+        // .mobile-hidden sur la barre laterale et .mobile-active sur le panneau
+        // (sinon .chat-panel reste en translateX(100%) hors champ, et la barre
+        // laterale plein ecran masque tout -> « on clique sur Support, ca n'ouvre
+        // pas »). On memorise l'etat d'avant pour le rendre a la fermeture.
+        var sidebar = document.querySelector(".chat-sidebar");
+        etat.mobileAvant = {
+            sidebarHidden: !!(sidebar && sidebar.classList.contains("mobile-hidden")),
+            convOpen: document.body.classList.contains("chat-conv-open")
+        };
         if (chat) chat.classList.add("hidden");
         panneau.classList.remove("hidden");
+        if (sidebar) sidebar.classList.add("mobile-hidden");
+        panneau.classList.add("mobile-active");
+        document.body.classList.add("chat-conv-open");
         etat.ouvert = true;
         chargerThreads().then(chargerMessages).then(marquerSupportLu).then(function () {
             var champ = el("support-input");
@@ -230,8 +243,15 @@
     function fermer() {
         var panneau = el("support-panel");
         var chat = el("chat-panel");
-        if (panneau) panneau.classList.add("hidden");
+        if (panneau) { panneau.classList.add("hidden"); panneau.classList.remove("mobile-active"); }
         if (chat) chat.classList.remove("hidden");
+        // Restaure la vue mobile d'avant l'ouverture : liste des conversations
+        // (barre laterale visible) ou conversation ouverte (barre masquee).
+        var sidebar = document.querySelector(".chat-sidebar");
+        var avant = etat.mobileAvant || { sidebarHidden: false, convOpen: false };
+        if (sidebar) sidebar.classList.toggle("mobile-hidden", !!avant.sidebarHidden);
+        document.body.classList.toggle("chat-conv-open", !!avant.convOpen);
+        etat.mobileAvant = null;
         etat.ouvert = false;
         if (etat.timer) { clearInterval(etat.timer); etat.timer = null; }
         chargerApercu();

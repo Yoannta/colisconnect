@@ -21785,3 +21785,35 @@ body.results-page.light .cc-risque-trigger {
 body.results-page.light .cc-risque-ico { color: #a87612; }
 body.results-page.light .cc-risque-label { color: #a87612; }
 body.results-page.light .cc-risque-raison { color: #47433c; }
+
+
+/* ============================================================
+   18/12/2026 — PANNEAU SUPPORT MOBILE (fixe) : sur <= 800 px le chat normal
+   est position:fixed plein ecran (classe .mobile-active posee par chat.js).
+   #support-panel gardait position:absolute dans la cellule sous la liste et
+   restait hors champ (translateX(100%)) : cliquer Support ne montrait rien.
+   ============================================================ */
+@media (max-width: 800px) {
+  body.chat-page #support-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: var(--cc-vv-top, 0px);
+    height: var(--cc-vv-h, 100dvh);
+    width: 100%;
+    z-index: 101;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  body.chat-page #support-panel.mobile-active { transform: translateX(0); }
+  body.chat-page #support-panel.hidden { display: none; }
+  body.chat-page.cc-banniere-active #support-panel {
+    top: calc(var(--cc-vv-top, 0px) + var(--cc-banner-h, 0px));
+    height: calc(var(--cc-vv-h, 100dvh) - var(--cc-banner-h, 0px));
+  }
+}
+
+/* 18/12/2026 — le bouton Retour du panneau support doit exister aussi sur ordinateur
+   (.chat-back-btn est en display:none au-dessus de 800px pour le chat normal) :
+   sans lui, ouvrir le support depuis le PC etait un cul-de-sac. */
+body.chat-page #support-panel #support-back-btn { display: inline-flex; }
