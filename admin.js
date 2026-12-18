@@ -582,6 +582,19 @@ ${agreementBtn}
             const { data, error } = await q.select("id");
             if (error) throw error;
             if (!data || !data.length) throw new Error("Mise a jour refusee (droits admin ou etat incompatible).");
+            // 19/12/2026 — a la confirmation, l'IA reformule la cause du client en
+            // raison publique pour la carte (Edge Function risque-raison, admin).
+            // Best effort : la confirmation reste valide si l'IA repond mal.
+            if (statut === "confirme" && window.ccSupabase?.functions?.invoke) {
+                try {
+                    const ia = await window.ccSupabase.functions.invoke("risque-raison", {
+                        body: { risque_id: Number(id) }
+                    });
+                    if (ia?.error) console.warn("Raison IA indisponible :", ia.error);
+                } catch (iaError) {
+                    console.warn("Raison IA indisponible :", iaError);
+                }
+            }
         }, message);
     }
 

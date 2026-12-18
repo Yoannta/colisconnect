@@ -910,34 +910,261 @@
     }
 
     // ─────────────────────────────────────────────────────────────
-    // Personnes a risque — 19/12/2026 : cartes REELLES.
-    // Source : RPC publique cc_risques_publics() (publications confirmees /
-    // etat « active » uniquement ; champs surs : nom, cause, pays).
+    // Personnes a risque — 19/12/2026 : cartes du site (gabarit cc3) completes.
+    // Source : RPC publique cc_risques_publics() (publications confirmees) :
+    // identite, nationalite ou trajet, telephone, email, raison (texte IA a la
+    // confirmation, repli cause), compteurs j'aime / commentaires et etat aime.
     // ─────────────────────────────────────────────────────────────
+    function initialesRisque(nom) {
+        if (window.CCOfferCard?.getInitials) return window.CCOfferCard.getInitials(nom);
+        const parts = String(nom || "").trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return "?";
+        if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+        return parts[0].slice(0, 2).toUpperCase();
+    }
+
+    function valeurConnue(v) {
+        const s = String(v === undefined || v === null ? "" : v).trim();
+        return s && s.toLowerCase() !== "nan" && s.toLowerCase() !== "null" ? s : "";
+    }
+
+    function lieuRisque(p) {
+        const nat = valeurConnue(p.nationalite);
+        if (nat) return nat;
+        const dep = valeurConnue(p.pays_depart);
+        const arr = valeurConnue(p.pays_arrivee);
+        if (dep || arr) return `${dep || "?"} → ${arr || "?"}`;
+        const pays = valeurConnue(p.pays);
+        return pays ? pays.replace(/\s*->\s*/g, " → ") : "";
+    }
+
+    function tempsRisque(iso) {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "";
+        const s = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+        if (s < 60) return "à l'instant";
+        if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
+        if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
+        if (s < 86400 * 7) return `il y a ${Math.floor(s / 86400)} j`;
+        return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    }
+
+    function estVrai(v) {
+        return v === true || v === "true" || v === 1 || v === "1";
+    }
+
+    function renderRisqueCommentaire(c) {
+        const id = Number(c && c.id) || 0;
+        const nom = valeurConnue(c && c.nom) || "Membre ColisConnect";
+        const nb = Number(c && c.nb_likes) || 0;
+        const aime = estVrai(c && c.aime);
+        return `<li class="cc-risque-comment" data-comment-id="${id}">
+  <span class="cc-risque-cav" aria-hidden="true">${esc(initialesRisque(nom))}</span>
+  <div class="cc-risque-cb">
+    <div class="cc-risque-cn">${esc(nom)}<span class="cc-risque-ctemps">${esc(tempsRisque(c && c.created_at))}</span></div>
+    <p class="cc-risque-ctexte">${esc((c && c.texte) || "")}</p>
+  </div>
+  <button type="button" class="cc-risque-clike" data-risque-comment-like="${id}" aria-pressed="${aime ? "true" : "false"}" aria-label="Aimer ce commentaire">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
+    <span class="cc-risque-n" data-comment-like-count>${nb > 0 ? nb : ""}</span>
+  </button>
+</li>`;
+    }
+
     function renderRisqueCard(personne) {
-        // Reutilise le gabarit de la carte d'offre (cc3-card) : bulle d'initiale +
-        // nom en haut, puis la raison en bas. getInitials vient de offer-card.js.
-        const initiales = window.CCOfferCard?.getInitials
-            ? window.CCOfferCard.getInitials(personne.nom)
-            : String(personne.nom || "?").slice(0, 2).toUpperCase();
+        const id = Number(personne && personne.id) || 0;
+        const nom = valeurConnue(personne && personne.nom) || "Personne signalée";
+        const lieu = lieuRisque(personne || {});
+        const tel = valeurConnue(personne && personne.telephone) || "inconnu";
+        const mail = valeurConnue(personne && personne.email) || "inconnu";
+        const raison = valeurConnue(personne && (personne.raison || personne.cause))
+            || "Aucune raison renseignée.";
+        const nbLikes = Number(personne && personne.nb_likes) || 0;
+        const nbCom = Number(personne && personne.nb_commentaires) || 0;
+        const aime = estVrai(personne && personne.aime);
         return `
 <div class="offer-wrap">
-  <article class="cc3-card cc-risque-card">
+  <article class="cc3-card cc-risque-card" data-risque-id="${id}">
     <img class="cc3-planet cc3-dark" src="assets/card-image-version/planet-route-cutout.png" alt="" aria-hidden="true">
     <img class="cc3-planet cc3-light" src="assets/card-image-version/planet-route-light-cutout.png" alt="" aria-hidden="true">
     <img class="cc3-skyline cc3-dark" src="assets/card-image-version/bottom-city-watermark.png" alt="" aria-hidden="true">
     <img class="cc3-skyline cc3-light" src="assets/card-image-version/bottom-city-watermark-light.png" alt="" aria-hidden="true">
-    <header class="cc-risque-head">
-      <span class="cc3-avatar">${esc(initiales)}</span>
-      <span class="cc3-name">${esc(personne.nom)}</span>
-    </header>
+    <button type="button" class="cc-risque-head" data-risque-toggle="${id}" aria-expanded="false" aria-controls="risque-details-${id} risque-comments-${id}">
+      <span class="cc3-avatar" aria-hidden="true">${esc(initialesRisque(nom))}</span>
+      <span class="cc-risque-idblock">
+        <span class="cc3-name">${esc(nom)}</span>
+        ${lieu ? `<span class="cc-risque-sub">${esc(lieu)}</span>` : ""}
+      </span>
+      <svg class="cc-risque-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+    </button>
     <div class="cc3-rule"></div>
-    <section class="cc-risque-body">
-      <span class="cc-risque-label">Raison</span>
-      <p class="cc-risque-raison">${esc(personne.raison || personne.cause || "")}</p>
+    <div class="cc-risque-details" id="risque-details-${id}" hidden>
+      <div class="cc-risque-detail">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <span class="cc-sr-only">Téléphone : </span><span>${esc(tel)}</span>
+      </div>
+      <div class="cc-risque-detail">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+        <span class="cc-sr-only">E-mail : </span><span>${esc(mail)}</span>
+      </div>
+    </div>
+    <div class="cc-risque-why">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <div class="cc-risque-why-txt">
+        <span class="cc-risque-label">Raison</span>
+        <p class="cc-risque-raison">${esc(raison)}</p>
+      </div>
+    </div>
+    <div class="cc-risque-actions">
+      <button type="button" class="cc-risque-pill cc-risque-like" data-risque-like="${id}" aria-pressed="${aime ? "true" : "false"}" aria-label="Aimer ce signalement">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
+        <span class="cc-risque-n" data-risque-like-count>${nbLikes > 0 ? nbLikes : ""}</span>
+      </button>
+      <button type="button" class="cc-risque-pill cc-risque-comment-btn" data-risque-comment="${id}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+        <span>Commenter</span>
+        <span class="cc-risque-n" data-risque-comment-count>${nbCom > 0 ? nbCom : ""}</span>
+      </button>
+    </div>
+    <section class="cc-risque-comments" id="risque-comments-${id}" hidden>
+      <h2 class="cc-risque-comments-title">Commentaires</h2>
+      <ul class="cc-risque-clist" data-risque-comments-list="${id}"></ul>
+      <form class="cc-risque-composer" data-risque-comment-form="${id}">
+        <label class="cc-risque-composer-label" for="risque-comment-input-${id}">Ajouter un commentaire</label>
+        <div class="cc-risque-composer-row">
+          <input id="risque-comment-input-${id}" class="cc-risque-comment-input" type="text" maxlength="400" placeholder="Écrire un commentaire…" autocomplete="off">
+          <button type="submit" class="cc-risque-send" aria-label="Publier le commentaire">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          </button>
+        </div>
+      </form>
     </section>
   </article>
 </div>`;
+    }
+
+    function basculerRisqueCard(head, forcer) {
+        const card = head && head.closest ? head.closest(".cc-risque-card") : null;
+        if (!card) return;
+        const ouvert = typeof forcer === "boolean" ? forcer : head.getAttribute("aria-expanded") !== "true";
+        head.setAttribute("aria-expanded", ouvert ? "true" : "false");
+        card.classList.toggle("is-open", ouvert);
+        const details = card.querySelector(".cc-risque-details");
+        const comments = card.querySelector(".cc-risque-comments");
+        if (details) details.hidden = !ouvert;
+        if (comments) comments.hidden = !ouvert;
+        if (ouvert && card.dataset.commentsLoaded !== "1") {
+            chargerCommentairesRisque(card.dataset.risqueId);
+        }
+    }
+
+    function chargerCommentairesRisque(id) {
+        const sb = window.ccSupabase;
+        if (!sb || !els.list) return Promise.resolve();
+        const card = Array.from(els.list.querySelectorAll(".cc-risque-card"))
+            .find((c) => String(c.dataset.risqueId) === String(id));
+        if (!card) return Promise.resolve();
+        const liste = card.querySelector("[data-risque-comments-list]");
+        if (liste && !liste.children.length) {
+            liste.innerHTML = '<li class="cc-risque-cempty">Chargement des commentaires…</li>';
+        }
+        return sb.rpc("cc_risque_commentaires", { p_risque: Number(id) }).then((r) => {
+            if (r.error) throw r.error;
+            const items = Array.isArray(r.data) ? r.data : [];
+            if (liste) {
+                liste.innerHTML = items.length
+                    ? items.map(renderRisqueCommentaire).join("")
+                    : '<li class="cc-risque-cempty">Aucun commentaire pour le moment. Ajoutez le premier ci-dessous.</li>';
+            }
+            card.dataset.commentsLoaded = "1";
+            const compteur = card.querySelector("[data-risque-comment-count]");
+            if (compteur) compteur.textContent = items.length > 0 ? String(items.length) : "";
+        }).catch((error) => {
+            console.error("Chargement commentaires risque impossible :", error);
+            if (liste) liste.innerHTML = '<li class="cc-risque-cempty">Commentaires indisponibles pour le moment.</li>';
+        });
+    }
+
+    async function basculerLikeRisque(btn) {
+        const sb = window.ccSupabase;
+        const id = Number(btn && btn.getAttribute("data-risque-like"));
+        if (!sb || !id) return;
+        if (!currentUserId()) {
+            showToast("Connectez-vous pour aimer ce signalement.", "error");
+            return;
+        }
+        if (btn.dataset.busy === "1") return;
+        btn.dataset.busy = "1"; btn.disabled = true;
+        try {
+            const { data, error } = await sb.rpc("cc_risque_like", { p_risque: id });
+            if (error) throw error;
+            const d = data || {};
+            const nb = Number(d.nb_likes) || 0;
+            btn.setAttribute("aria-pressed", estVrai(d.aime) ? "true" : "false");
+            const n = btn.querySelector("[data-risque-like-count]");
+            if (n) n.textContent = nb > 0 ? String(nb) : "";
+        } catch (error) {
+            console.error("J'aime risque impossible :", error);
+            showToast(error?.message || "Action impossible.", "error");
+        } finally {
+            btn.disabled = false; delete btn.dataset.busy;
+        }
+    }
+
+    async function basculerLikeCommentaireRisque(btn) {
+        const sb = window.ccSupabase;
+        const id = Number(btn && btn.getAttribute("data-risque-comment-like"));
+        if (!sb || !id) return;
+        if (!currentUserId()) {
+            showToast("Connectez-vous pour aimer ce commentaire.", "error");
+            return;
+        }
+        if (btn.dataset.busy === "1") return;
+        btn.dataset.busy = "1"; btn.disabled = true;
+        try {
+            const { data, error } = await sb.rpc("cc_risque_commentaire_like", { p_commentaire: id });
+            if (error) throw error;
+            const d = data || {};
+            const nb = Number(d.nb_likes) || 0;
+            btn.setAttribute("aria-pressed", estVrai(d.aime) ? "true" : "false");
+            const n = btn.querySelector("[data-comment-like-count]");
+            if (n) n.textContent = nb > 0 ? String(nb) : "";
+        } catch (error) {
+            console.error("J'aime commentaire impossible :", error);
+            showToast(error?.message || "Action impossible.", "error");
+        } finally {
+            btn.disabled = false; delete btn.dataset.busy;
+        }
+    }
+
+    async function envoyerCommentaireRisque(form) {
+        const sb = window.ccSupabase;
+        const id = Number(form && form.getAttribute("data-risque-comment-form"));
+        const input = form ? form.querySelector(".cc-risque-comment-input") : null;
+        const texte = String(input?.value || "").trim();
+        if (!id || !sb) return;
+        if (!currentUserId()) {
+            showToast("Connectez-vous pour commenter.", "error");
+            return;
+        }
+        if (!texte) {
+            showToast("Écrivez un commentaire.", "error");
+            input?.focus();
+            return;
+        }
+        const bouton = form.querySelector(".cc-risque-send");
+        if (bouton) bouton.disabled = true;
+        try {
+            const { error } = await sb.rpc("cc_risque_commenter", { p_risque: id, p_texte: texte });
+            if (error) throw error;
+            if (input) input.value = "";
+            await chargerCommentairesRisque(id);
+        } catch (error) {
+            console.error("Commentaire risque impossible :", error);
+            showToast(error?.message || "Commentaire impossible. Réessayez.", "error");
+        } finally {
+            if (bouton) bouton.disabled = false;
+        }
     }
 
     function afficherRisques(items, erreur) {
@@ -952,9 +1179,8 @@
                 <p>${erreur ? "Reessayez dans un instant." : "Les signalements confirmés par l'équipe apparaîtront ici."}</p>
             </div>`;
         } else {
-            const cartes = liste.map((r) => ({ nom: r.nom, raison: r.cause || r.raison || "", pays: r.pays || "" }));
             els.list.innerHTML = `<section class="cc-group" aria-label="Personnes à risque">
-                <div class="${OFFER_GRID_CLASS}">${cartes.map(renderRisqueCard).join("")}</div>
+                <div class="${OFFER_GRID_CLASS}">${liste.map(renderRisqueCard).join("")}</div>
             </section>`;
         }
         renderActiveChips();
@@ -1581,6 +1807,12 @@
         });
 
         els.list?.addEventListener("click", handleListClick);
+        els.list?.addEventListener("submit", (event) => {
+            const form = event.target.closest?.("[data-risque-comment-form]");
+            if (!form) return;
+            event.preventDefault();
+            envoyerCommentaireRisque(form);
+        });
         els.loadMore?.addEventListener("click", () => {
             if (!els.loadMore || els.loadMore.disabled) return;
             state.visibleOffers += state.offersPageSize;
@@ -1594,6 +1826,21 @@
             setSection("risque");
             return;
         }
+        // 19/12/2026 — interactions de la carte publique personne a risque.
+        const risqueToggle = event.target.closest("[data-risque-toggle]");
+        if (risqueToggle) { basculerRisqueCard(risqueToggle); return; }
+        const risqueLike = event.target.closest("[data-risque-like]");
+        if (risqueLike) { basculerLikeRisque(risqueLike); return; }
+        const risqueComment = event.target.closest("[data-risque-comment]");
+        if (risqueComment) {
+            const card = risqueComment.closest(".cc-risque-card");
+            const head = card?.querySelector("[data-risque-toggle]");
+            if (head && head.getAttribute("aria-expanded") !== "true") basculerRisqueCard(head, true);
+            card?.querySelector(".cc-risque-comment-input")?.focus();
+            return;
+        }
+        const commentLike = event.target.closest("[data-risque-comment-like]");
+        if (commentLike) { basculerLikeCommentaireRisque(commentLike); return; }
         const action = event.target.closest("[data-action]");
         if (action) {
             const name = action.getAttribute("data-action");
