@@ -938,6 +938,43 @@
         return s && s.toLowerCase() !== "nan" && s.toLowerCase() !== "null" ? s : "";
     }
 
+    // 19/12/2026 — telephone public masque : indicatif pays conserve (s'il a ete
+    // saisi), puis 3 premiers chiffres du numero, le reste en etoiles jusqu'a la fin.
+    function separerIndicatifRisque(valeur) {
+        const s = String(valeur === undefined || valeur === null ? "" : valeur).trim();
+        if (!s) return { ind: "", num: "" };
+        const codes = Object.values(CC.COUNTRY_CALLING_CODES || {})
+            .filter((c) => typeof c === "string" && c.startsWith("+"))
+            .sort((a, b) => b.length - a.length);
+        for (const code of codes) {
+            if (!s.startsWith(code)) continue;
+            const reste = s.slice(code.length);
+            if (reste && /^[\s.\-]/.test(reste)) {
+                const num = reste.replace(/^[\s.\-]+/, "");
+                if (num) return { ind: code, num };
+            }
+        }
+        const compact = s.replace(/\s+/g, "");
+        for (const code of codes) {
+            const codeCompact = code.replace(/[\s\-]/g, "");
+            if (compact.startsWith(codeCompact) && compact.length > codeCompact.length) {
+                return { ind: code, num: compact.slice(codeCompact.length) };
+            }
+        }
+        return { ind: "", num: s };
+    }
+
+    function masquerTelephoneRisque(valeur) {
+        const s = valeurConnue(valeur);
+        if (!s) return "inconnu";
+        const { ind, num } = separerIndicatifRisque(s);
+        const chiffres = num.replace(/\D/g, "");
+        const prefixe = ind ? `${ind} ` : "";
+        if (!chiffres) return `${prefixe}${num}`.trim();
+        if (chiffres.length <= 3) return `${prefixe}${chiffres}`;
+        return `${prefixe}${chiffres.slice(0, 3)}${"*".repeat(chiffres.length - 3)}`;
+    }
+
     function lieuRisque(p) {
         const nat = valeurConnue(p.nationalite);
         if (nat) return nat;
@@ -985,8 +1022,7 @@
         const id = Number(personne && personne.id) || 0;
         const nom = valeurConnue(personne && personne.nom) || "Personne signalée";
         const lieu = lieuRisque(personne || {});
-        const tel = valeurConnue(personne && personne.telephone) || "inconnu";
-        const mail = valeurConnue(personne && personne.email) || "inconnu";
+        const tel = masquerTelephoneRisque(personne && personne.telephone);
         const raison = valeurConnue(personne && (personne.raison || personne.cause))
             || "Aucune raison renseignée.";
         const nbLikes = Number(personne && personne.nb_likes) || 0;
@@ -999,7 +1035,7 @@
     <img class="cc3-planet cc3-light" src="assets/card-image-version/planet-route-light-cutout.png" alt="" aria-hidden="true">
     <img class="cc3-skyline cc3-dark" src="assets/card-image-version/bottom-city-watermark.png" alt="" aria-hidden="true">
     <img class="cc3-skyline cc3-light" src="assets/card-image-version/bottom-city-watermark-light.png" alt="" aria-hidden="true">
-    <button type="button" class="cc-risque-head" data-risque-toggle="${id}" aria-expanded="false" aria-controls="risque-details-${id} risque-comments-${id}">
+    <button type="button" class="cc-risque-head" data-risque-toggle="${id}" aria-expanded="false" aria-controls="risque-comments-${id}">
       <span class="cc3-avatar" aria-hidden="true">${esc(initialesRisque(nom))}</span>
       <span class="cc-risque-idblock">
         <span class="cc3-name">${esc(nom)}</span>
@@ -1008,14 +1044,10 @@
       <svg class="cc-risque-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
     </button>
     <div class="cc3-rule"></div>
-    <div class="cc-risque-details" id="risque-details-${id}" hidden>
+    <div class="cc-risque-details">
       <div class="cc-risque-detail">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
         <span class="cc-sr-only">Téléphone : </span><span>${esc(tel)}</span>
-      </div>
-      <div class="cc-risque-detail">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-        <span class="cc-sr-only">E-mail : </span><span>${esc(mail)}</span>
       </div>
     </div>
     <div class="cc-risque-why">
@@ -1059,9 +1091,7 @@
         const ouvert = typeof forcer === "boolean" ? forcer : head.getAttribute("aria-expanded") !== "true";
         head.setAttribute("aria-expanded", ouvert ? "true" : "false");
         card.classList.toggle("is-open", ouvert);
-        const details = card.querySelector(".cc-risque-details");
         const comments = card.querySelector(".cc-risque-comments");
-        if (details) details.hidden = !ouvert;
         if (comments) comments.hidden = !ouvert;
         if (ouvert && card.dataset.commentsLoaded !== "1") {
             chargerCommentairesRisque(card.dataset.risqueId);
@@ -1275,6 +1305,14 @@
             input.classList.remove("is-invalid");
             if (actif) input.value = "";
         }
+        if (cle === "numero") {
+            const indicatif = $("risque-indicatif");
+            if (indicatif) {
+                indicatif.disabled = !!actif;
+                indicatif.classList.remove("is-invalid");
+                if (actif) indicatif.value = "";
+            }
+        }
         if (bouton) {
             bouton.classList.toggle("active", !!actif);
             bouton.setAttribute("aria-pressed", actif ? "true" : "false");
@@ -1307,6 +1345,12 @@
                 el.classList.remove("is-invalid");
             }
         });
+        const indicatif = $("risque-indicatif");
+        if (indicatif) {
+            indicatif.value = "";
+            indicatif.disabled = false;
+            indicatif.classList.remove("is-invalid");
+        }
         basculerRisqueSkip("numero", false);
         basculerRisqueSkip("mail", false);
         basculerRisqueSkip("trajet", false);
@@ -1366,7 +1410,12 @@
             pays_depart: (!natVisible && !risqueSkip.trajet) ? ($("risque-trajet-depart")?.value.trim() || null) : null,
             pays_arrivee: (!natVisible && !risqueSkip.trajet) ? ($("risque-trajet-arrivee")?.value.trim() || null) : null,
             pays_inconnu: !natVisible && risqueSkip.trajet,
-            telephone: risqueSkip.numero ? null : ($("risque-numero")?.value.trim() || null),
+            telephone: risqueSkip.numero ? null : (() => {
+                const ind = $("risque-indicatif")?.value.trim() || "";
+                const num = $("risque-numero")?.value.trim() || "";
+                if (!num) return null;
+                return ind && !num.startsWith("+") ? `${ind} ${num}` : num;
+            })(),
             email: risqueSkip.mail ? null : ($("risque-mail")?.value.trim() || null),
             cause: $("risque-cause")?.value.trim() || ""
         };
@@ -1462,7 +1511,12 @@
                 }
             }
             if (d.telephone) {
-                if ($("risque-numero")) $("risque-numero").value = d.telephone;
+                const sep = separerIndicatifRisque(d.telephone);
+                const selInd = $("risque-indicatif");
+                const numEl = $("risque-numero");
+                const optionOk = selInd && sep.ind && Array.from(selInd.options).some((o) => o.value === sep.ind);
+                if (selInd) selInd.value = optionOk ? sep.ind : "";
+                if (numEl) numEl.value = optionOk ? sep.num : d.telephone;
             } else {
                 basculerRisqueSkip("numero", true);
             }
@@ -1526,6 +1580,7 @@
             if (!validerRisqueForm()) return;
             envoyerRisque();
         });
+        $("risque-indicatif")?.addEventListener("change", (event) => event.target.classList.remove("is-invalid"));
         ["risque-nom", "risque-cause", "risque-nationalite", "risque-trajet-depart",
          "risque-trajet-arrivee", "risque-numero", "risque-mail"].forEach((id) => {
             const el = $(id);
@@ -2730,6 +2785,17 @@
         const datalist = $("demand-country-list");
         if (datalist && countryOptions.length) {
             datalist.innerHTML = countryOptions.map((country) => `<option value="${esc(country)}">`).join("");
+        }
+        // 19/12/2026 — indicatif pays a cote du numero (formulaire personne a risque).
+        const selectIndicatif = $("risque-indicatif");
+        if (selectIndicatif && selectIndicatif.querySelectorAll("option").length <= 1) {
+            const codes = CC.COUNTRY_CALLING_CODES || {};
+            const options = ['<option value="">Indicatif</option>'];
+            countryOptions.forEach((country) => {
+                const code = codes[country];
+                if (code) options.push(`<option value="${esc(code)}">${esc(country)} (${esc(code)})</option>`);
+            });
+            selectIndicatif.innerHTML = options.join("");
         }
         if (CC.setupCountryInput) {
             ["search-origin", "search-dest", "mf-origin", "mf-dest", "demand-origin", "demand-destination",
