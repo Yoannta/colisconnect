@@ -21727,6 +21727,12 @@ body.results-page .cc-risque-trigger:hover {
     background: rgba(212, 163, 69, 0.12);
     transform: translateY(-1px);
 }
+/* 19/12/2026 — bouton visible aussi au-dessus d'un etat vide / filtre vide / erreur */
+body.results-page .cc-empty-risque {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 0 12px;
+}
 body.results-page .cc-risque-ico {
     width: 16px;
     height: 16px;

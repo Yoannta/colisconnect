@@ -636,14 +636,21 @@
 
     // 18/12/2026 — acces a la section « Personnes a risque » : le bouton vit sur
     // la LIGNE du titre « Toutes les offres » (pas un ecran separe). Demande Yoyo.
-    function groupHeadHtml(label) {
-        if (label === "Toutes les offres") {
-            return `<div class="cc-group-head-row">
-              <h2 class="cc-group-head">${esc(label)}</h2>
-              <button type="button" class="cc-risque-trigger" data-open-risque aria-label="Voir les personnes à risque">
+    // 19/12/2026 — le bouton Personnes a risque ne doit plus dependre du contenu
+    // de la liste : un compte qui n'a que ses propres publications, une liste vide
+    // ou un filtre sans resultat le voyait disparaitre.
+    function risqueTriggerHtml() {
+        return `<button type="button" class="cc-risque-trigger" data-open-risque aria-label="Voir les personnes à risque">
                 <svg class="cc-risque-ico" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l13 24H3z"></path><path d="M16 11v7M16 23v.5"></path></svg>
                 <span>Personnes à risque</span>
-              </button>
+              </button>`;
+    }
+
+    function groupHeadHtml(label, avecRisque) {
+        if (avecRisque) {
+            return `<div class="cc-group-head-row">
+              <h2 class="cc-group-head">${esc(label)}</h2>
+              ${risqueTriggerHtml()}
             </div>`;
         }
         return `<h2 class="cc-group-head">${esc(label)}</h2>`;
@@ -652,16 +659,18 @@
     function groupHtml(own, others, renderCard, ownLabel, otherLabel, innerClass) {
         const gridClass = innerClass || "cc-card-grid cc-card-grid--inner";
         const groups = [];
+        // Le bouton vit sur le groupe des autres ("Toutes les offres" / "Toutes les
+        // demandes") quand il existe ; sinon sur le groupe propre, pour rester visible.
         if (own.length) {
             groups.push(`<section class="cc-group" aria-label="${esc(ownLabel)}">
-              ${groupHeadHtml(ownLabel)}
+              ${groupHeadHtml(ownLabel, !others.length)}
               <div class="${gridClass}">${own.map(renderCard).join("")}</div>
             </section>`);
         }
         if (others.length) {
             const label = own.length ? otherLabel : (state.section === "demand" ? "Toutes les demandes" : "Toutes les offres");
             groups.push(`<section class="cc-group" aria-label="${esc(label)}">
-              ${groupHeadHtml(label)}
+              ${groupHeadHtml(label, true)}
               <div class="${gridClass}">${others.map(renderCard).join("")}</div>
             </section>`);
         }
@@ -733,8 +742,9 @@
 
     function emptyStateHtml(kind) {
         const isDemand = state.section === "demand";
+        const accesRisque = `<div class="cc-empty-risque">${risqueTriggerHtml()}</div>`;
         if (kind === "filter") {
-            return `
+            return `${accesRisque}
               <div class="cc-empty" role="status">
                 <svg class="cc-empty-icon" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="22" cy="22" r="13"></circle><path d="M31.5 31.5L40 40"></path><path d="M16 22h12"></path></svg>
                 <h2>${isDemand ? "Aucune demande ne correspond à votre recherche." : "Aucune offre ne correspond à votre recherche."}</h2>
@@ -745,7 +755,7 @@
               </div>`;
         }
         if (isDemand) {
-            return `
+            return `${accesRisque}
               <div class="cc-empty" role="status">
                 <svg class="cc-empty-icon" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 8h20v34H14z"></path><path d="M18 4h12v8H18z"></path><path d="M20 20h8M20 28h8M20 36h5"></path></svg>
                 <h2>Aucune demande en ce moment. Revenez plus tard !</h2>
@@ -755,7 +765,7 @@
                 </div>
               </div>`;
         }
-        return `
+        return `${accesRisque}
           <div class="cc-empty" role="status">
             <svg class="cc-empty-icon" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 36l32-12-8 10-4 10-5-10z"></path><path d="M8 20l32-12-8 10-4 10-5-10z"></path></svg>
             <h2>Aucune offre publiée pour le moment.</h2>
@@ -772,7 +782,7 @@
         const cause = navigator.onLine === false
             ? "hors ligne"
             : (state.error[section === "demand" ? "demands" : "offers"] || "Erreur réseau");
-        return `
+        return `<div class="cc-empty-risque">${risqueTriggerHtml()}</div>
           <div class="cc-error-panel" role="alert">
             <svg class="cc-error-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3l13 24H3z"></path><path d="M16 11v7M16 23v.5"></path></svg>
             <div class="cc-error-text">
