@@ -7,7 +7,8 @@
         offersQuery: "",
         offersPendingOnly: false,
         loading: false,
-        loadingAi: false
+        loadingAi: false,
+        risqueRows: []
     };
 
     const els = {
@@ -58,10 +59,12 @@
         platformQrPreview: document.getElementById("admin-platform-qr-preview"),
         platformQrSaveBtn: document.getElementById("admin-platform-qr-save-btn"),
 
-        totalCommission: document.getElementById("admin-total-commission"),
-        totalVolume: document.getElementById("admin-total-volume"),
-        transactionsList: document.getElementById("admin-transactions-list"),
-        refreshFinanceBtn: document.getElementById("admin-refresh-finance"),
+        risqueAttenteBody: document.getElementById("admin-risque-attente-body"),
+        risqueRefreshBtn: document.getElementById("admin-risque-refresh"),
+        risqueCauseModal: document.getElementById("risque-cause-modal"),
+        risqueCauseClose: document.getElementById("risque-cause-close"),
+        risqueCauseNom: document.getElementById("risque-cause-nom"),
+        risqueCauseTexte: document.getElementById("risque-cause-texte"),
 
         aiBadge: document.getElementById("admin-ai-badge"),
         aiLogsBody: document.getElementById("admin-ai-logs-body"),
@@ -79,7 +82,7 @@
         moderation: "Modération & Flags",
         "ai-moderation": "Modération IA (DeepSeek)",
         "ai-assistant": "Assistant IA (God Mode)",
-        financials: "Finances & Transactions",
+        "risque-attente": "Personnes à risque en attente",
         security: "Sécurité & Blocages",
         audit: "Journal d'Audit"
     };
@@ -480,72 +483,73 @@ ${agreementBtn}
 </tr>`).join("\n");
     }
 
-    let revenueChart = null;
-    function renderFinancials(data) {
-        if (!data) return;
-        if (els.totalCommission) els.totalCommission.textContent = `${data.monthly?.reduce((a, b) => a + (b.commission || 0), 0) || 0} €`;
-        if (els.totalVolume) els.totalVolume.textContent = `${data.monthly?.reduce((a, b) => a + (b.volume || 0), 0) || 0} €`;
+    // 19/12/2026 — section « Personnes a risque en attente » (remplace Finances).
+    function formatRisquePays(r) {
+        if (r.nationalite) return r.nationalite;
+        if (r.pays_depart || r.pays_arrivee) return `${r.pays_depart || "?"} → ${r.pays_arrivee || "?"}`;
+        return "nan";
+    }
 
-        if (els.transactionsList) {
-            const txs = Array.isArray(data.recent) ? data.recent : [];
-            if (!txs.length) {
-                els.transactionsList.innerHTML = '<tr><td colspan="4">Aucune transaction.</td></tr>';
-            } else {
-                els.transactionsList.innerHTML = txs.map(t => `
-                    <tr style="border-bottom: 1px solid var(--line);">
-                        <td style="padding: 10px;">${fmtDate(t.created_at)}</td>
-                        <td style="padding: 10px;">${statusBadge(t.type === 'commission' ? 'commission' : 'P2P')}</td>
-                        <td style="padding: 10px;">${escapeHtml(t.requesterName || 'Inconnu')}</td>
-                        <td style="padding: 10px; font-weight: bold;">${t.amount} €</td>
-                    </tr>
-                `).join("");
-            }
+    function renderRisqueEnAttente(rows) {
+        if (!els.risqueAttenteBody) return;
+        const items = Array.isArray(rows) ? rows : [];
+        state.risqueRows = items;
+        if (!items.length) {
+            els.risqueAttenteBody.innerHTML = '<tr><td colspan="7">Aucune personne à risque en attente.</td></tr>';
+            return;
         }
+        els.risqueAttenteBody.innerHTML = items.map((r) => `<tr>
+<td title="ID du client ayant rempli le formulaire">${escapeHtml(r.cree_par || "-")}</td>
+<td>${escapeHtml(r.nom || "-")}</td>
+<td>${escapeHtml(formatRisquePays(r))}</td>
+<td>${escapeHtml(r.telephone || "nan")}</td>
+<td>${escapeHtml(r.email || "nan")}</td>
+<td><button type="button" class="btn ghost sm" data-risque-voir="${escapeHtml(String(r.id))}">Voir la cause</button></td>
+<td><div class="admin-actions">
+<button type="button" class="btn primary sm" data-risque-confirmer="${escapeHtml(String(r.id))}">Confirmer le risque</button>
+<button type="button" class="btn danger sm" data-risque-annuler="${escapeHtml(String(r.id))}">Annuler le risque</button>
+</div></td>
+</tr>`).join("\n");
+    }
 
-        const canvas = document.getElementById("admin-revenue-chart");
-        if (canvas && data.monthly && typeof Chart !== 'undefined') {
-            const sorted = [...data.monthly].reverse();
-            const labels = sorted.map(m => m.month);
-            const commissions = sorted.map(m => m.commission);
-            const volumes = sorted.map(m => m.volume);
+    async function chargerRisqueEnAttente() {
+        if (!window.ccSupabase) throw new Error("Supabase indisponible");
+        const { data, error } = await window.ccSupabase
+            .from("personnes_risque")
+            .select("id, source, statut, cree_par, cible_id, nom, nationalite, pays_depart, pays_arrivee, pays_inconnu, telephone, email, cause, created_at")
+            .eq("statut", "en_attente")
+            .order("created_at", { ascending: true });
+        if (error) throw error;
+        return data || [];
+    }
 
-            if (revenueChart) revenueChart.destroy();
-            revenueChart = new Chart(canvas, {
-                type: 'line',
-                data: {
-                    labels,
-                    datasets: [
-                        {
-                            label: 'Commissions (¥)',
-                            data: commissions,
-                            borderColor: '#10b981',
-                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                            fill: true,
-                            tension: 0.4
-                        },
-                        {
-                            label: 'Volume P2P (¥)',
-                            data: volumes,
-                            borderColor: '#3b82f6',
-                            borderDash: [5, 5],
-                            fill: false,
-                            tension: 0.4
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { labels: { color: '#94a3b8' } }
-                    },
-                    scales: {
-                        x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
-                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }
-                    }
-                }
-            });
+    function ouvrirCauseRisque(row) {
+        if (!els.risqueCauseModal) return;
+        if (els.risqueCauseNom) els.risqueCauseNom.textContent = row.nom ? `Personne signalée : ${row.nom}` : "";
+        if (els.risqueCauseTexte) els.risqueCauseTexte.textContent = row.cause || "(aucune cause)";
+        els.risqueCauseModal.classList.remove("hidden");
+        els.risqueCauseClose?.focus();
+    }
+
+    function fermerCauseRisque() {
+        els.risqueCauseModal?.classList.add("hidden");
+    }
+
+    function majRisqueStatut(id, statut, message) {
+        if (!window.ccSupabase || !state.user?.id) {
+            showToast("Session admin requise.");
+            return Promise.resolve();
         }
+        return refreshAfterAction(async () => {
+            const { data, error } = await window.ccSupabase
+                .from("personnes_risque")
+                .update({ statut, traite_le: new Date().toISOString(), traite_par: state.user.id })
+                .eq("id", Number(id))
+                .eq("statut", "en_attente")
+                .select("id");
+            if (error) throw error;
+            if (!data || !data.length) throw new Error("Mise a jour refusee (droits admin ou ligne deja traitee).");
+        }, message);
     }
 
     async function loadAll() {
@@ -583,7 +587,7 @@ ${agreementBtn}
                 ["Flags", () => api("/api/admin/flags")],
                 ["Audit", () => api("/api/admin/audit-log?limit=160")],
                 ["QR plateforme", () => api("/api/settings/platform-qr")],
-                ["Finances", () => api("/api/admin/financials/stats")],
+                ["Personnes a risque", () => chargerRisqueEnAttente()],
                 ["Moderation IA", () => api("/api/admin/ai-moderation/logs")]
             ];
             const results = await Promise.allSettled(calls.map(([, fn]) => fn()));
@@ -603,7 +607,7 @@ ${agreementBtn}
             const flags = value(7, []);
             const audit = value(8, []);
             const platformQrData = value(9, {});
-            const financeData = value(10, { monthly: [], recent: [] });
+            const risqueData = value(10, []);
             const aiLogs = value(11, []);
 
             renderOverview(overview || {});
@@ -615,7 +619,7 @@ ${agreementBtn}
             renderBlocks(Array.isArray(blocks) ? blocks : [], rate || {});
             renderFlags(Array.isArray(flags) ? flags : []);
             renderAudit(Array.isArray(audit) ? audit : []);
-            renderFinancials(financeData);
+            renderRisqueEnAttente(risqueData);
             renderAiLogs(aiLogs || []);
 
             if (platformQrData?.qrCode && els.platformQrPreview) {
@@ -788,7 +792,39 @@ ${agreementBtn}
 
         els.refreshBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur.")));
         els.reloadAnalyticsBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur analytics.")));
-        els.refreshFinanceBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur finances.")));
+        els.risqueRefreshBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur personnes a risque.")));
+        els.risqueAttenteBody?.addEventListener("click", (event) => {
+            const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+            if (!target) return;
+            const voir = target.closest("[data-risque-voir]");
+            if (voir) {
+                const row = (state.risqueRows || []).find((r) => String(r.id) === voir.getAttribute("data-risque-voir"));
+                if (row) ouvrirCauseRisque(row);
+                return;
+            }
+            const confirmer = target.closest("[data-risque-confirmer]");
+            if (confirmer) {
+                const id = confirmer.getAttribute("data-risque-confirmer");
+                if (!window.confirm("Confirmer ce risque ? La personne sera ajoutee a la liste des personnes a risque.")) return;
+                majRisqueStatut(id, "confirme", "Risque confirme.");
+                return;
+            }
+            const annuler = target.closest("[data-risque-annuler]");
+            if (annuler) {
+                const id = annuler.getAttribute("data-risque-annuler");
+                if (!window.confirm("Annuler ce signalement ? Il sera retire de la liste en attente.")) return;
+                majRisqueStatut(id, "annule", "Signalement annule.");
+            }
+        });
+        els.risqueCauseClose?.addEventListener("click", fermerCauseRisque);
+        els.risqueCauseModal?.addEventListener("click", (event) => {
+            if (event.target === els.risqueCauseModal) fermerCauseRisque();
+        });
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && els.risqueCauseModal && !els.risqueCauseModal.classList.contains("hidden")) {
+                fermerCauseRisque();
+            }
+        });
         els.aiRefreshBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur IA.")));
 
         els.aiChatSendBtn?.addEventListener("click", sendAiMessage);

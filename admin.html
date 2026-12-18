@@ -22,14 +22,14 @@
     <link rel="stylesheet" href="style.css?v=20261218e"> <!-- Supabase Core & Init -->
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="supabase-init.js?v=2"></script>
-    <link rel="stylesheet" href="admin-refonte.css?v=20261216a">
+    <link rel="stylesheet" href="admin-refonte.css?v=20261219a">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script defer src="responsive.js"></script>
     <script defer src="password-toggle.js"></script>
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="pinceau.js?v=20261015b"></script>
     <script defer src="devise.js?v=2"></script>
-    <script defer src="admin.js?v=20261216a"></script>
+    <script defer src="admin.js?v=20261219a"></script>
     <style>
         /* AI Assistant Quick styles */
         .ai-assistant-container {
@@ -267,12 +267,13 @@
                     </svg>
                     Assistant IA
                 </button>
-                <button class="side-link" data-section="financials">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="12" y1="1" x2="12" y2="23"></line>
-                        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                <!-- 19/12/2026 — remplace la section Finances (demande Yoyo) -->
+                <button class="side-link" data-section="risque-attente">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3l10 18H2L12 3z"></path>
+                        <path d="M12 10v5M12 18v.5"></path>
                     </svg>
-                    Finances
+                    Personnes à risque en attente
                 </button>
                 <button class="side-link" data-section="security">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -494,55 +495,38 @@
 
                 <!-- Section Modération (Combiné Reservations + Flags) -->
                 <!-- Section Finances -->
-                <div id="section-financials" class="content-section">
-                    <div class="view-head">
-                        <h2>Finances & Transactions</h2>
-                        <div class="card-actions">
-                            <button id="admin-refresh-finance" class="btn secondary sm">Actualiser</button>
+                <!-- 19/12/2026 — PERSONNES A RISQUE EN ATTENTE (remplace Finances).
+                     Lignes issues du formulaire public (source client, statut en_attente).
+                     Confirmer le risque / Annuler le risque mettent a jour le statut en base. -->
+                <div id="section-risque-attente" class="content-section">
+                    <section class="admin-card">
+                        <div class="card-header">
+                            <h3>Personnes à risque en attente</h3>
+                            <div class="card-actions">
+                                <button id="admin-risque-refresh" class="btn secondary sm">Actualiser</button>
+                            </div>
                         </div>
-                    </div>
-
-                    <div class="stat-grid"
-                        style="margin-bottom: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
-                        <article class="stat-card">
-                            <span>Total Commissions</span>
-                            <strong id="admin-total-commission">0 €</strong>
-                        </article>
-                        <article class="stat-card">
-                            <span>Volume P2P Total</span>
-                            <strong id="admin-total-volume">0 €</strong>
-                        </article>
-                    </div>
-
-                    <div class="admin-grid-2col" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
-                        <section class="admin-card">
-                            <div class="card-header">
-                                <h3>Évolution des revenus</h3>
-                            </div>
-                            <div style="height: 300px; width: 100%;">
-                                <canvas id="admin-revenue-chart"></canvas>
-                            </div>
-                        </section>
-
-                        <section class="admin-card">
-                            <div class="card-header">
-                                <h3>Transactions récentes</h3>
-                            </div>
-                            <div class="table-container" style="max-height: 400px; overflow-y: auto;">
-                                <table class="admin-table" style="width: 100%; border-collapse: collapse;">
-                                    <thead>
-                                        <tr style="text-align: left; border-bottom: 1px solid var(--line);">
-                                            <th style="padding: 10px;">Date</th>
-                                            <th style="padding: 10px;">Type</th>
-                                            <th style="padding: 10px;">Client</th>
-                                            <th style="padding: 10px;">Montant</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="admin-transactions-list"></tbody>
-                                </table>
-                            </div>
-                        </section>
-                    </div>
+                        <p class="admin-hint" style="margin:0 0 12px;color:#9aa4b2;font-size:13px;">
+                            Signalements reçus du formulaire public. « Confirmer le risque » publie la personne ;
+                            « Annuler le risque » retire la demande de la liste.
+                        </p>
+                        <div class="table-container">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID client</th>
+                                        <th>Nom de la personne</th>
+                                        <th>Pays</th>
+                                        <th>Numéro</th>
+                                        <th>E-mail</th>
+                                        <th>Cause</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-risque-attente-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
                 </div>
 
                 <div id="section-moderation" class="content-section">
@@ -732,6 +716,16 @@
                 </div>
             </div>
         </main>
+    </div>
+
+    <!-- 19/12/2026 — popup « Voir la cause » (le texte reste hors de la colonne) -->
+    <div id="risque-cause-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="risque-cause-titre">
+        <div class="modal-card admin-risque-cause-card">
+            <button type="button" class="close-modal" id="risque-cause-close" aria-label="Fermer">&times;</button>
+            <h3 id="risque-cause-titre">Cause de la dangerosité</h3>
+            <p id="risque-cause-nom" class="admin-risque-cause-nom"></p>
+            <p id="risque-cause-texte" class="admin-risque-cause-texte"></p>
+        </div>
     </div>
 
     <div id="admin-toast" class="toast hidden" aria-live="polite"></div>

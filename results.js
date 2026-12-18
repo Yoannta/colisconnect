@@ -973,8 +973,8 @@
             step.hidden = step.getAttribute("data-risque-step") !== nom;
         });
         if (els.risqueFoot) els.risqueFoot.hidden = nom === "choix";
-        if (els.risqueRetour) els.risqueRetour.hidden = nom === "choix";
-        if (els.risqueCompris) els.risqueCompris.hidden = nom !== "plateforme";
+        if (els.risqueRetour) els.risqueRetour.hidden = nom === "choix" || nom === "envoye";
+        if (els.risqueCompris) els.risqueCompris.hidden = nom !== "plateforme" && nom !== "envoye";
         if (els.risqueEnvoyer) els.risqueEnvoyer.hidden = nom !== "hors";
         const body = els.risqueModal.querySelector(".cc-modal-body");
         if (body) body.scrollTop = 0;
@@ -1053,6 +1053,10 @@
         basculerRisqueSkip("numero", false);
         basculerRisqueSkip("mail", false);
         basculerRisqueSkip("trajet", false);
+        if (els.risqueEnvoyer) {
+            els.risqueEnvoyer.disabled = false;
+            els.risqueEnvoyer.textContent = "Envoyer";
+        }
         modeRisquePays("nationalite");
     }
 
@@ -1084,6 +1088,48 @@
             return false;
         }
         return true;
+    }
+
+    // 19/12/2026 — envoi du formulaire en base (table personnes_risque, source client,
+    // statut en_attente). La section admin « Personnes a risque en attente » lit ces lignes.
+    async function envoyerRisque() {
+        const user = CC.state?.user;
+        const sb = window.ccSupabase;
+        if (!sb || !user?.id) {
+            showToast("Connectez-vous pour envoyer ce signalement.", "error");
+            return;
+        }
+        const natVisible = !$("risque-nationalite-bloc")?.hidden;
+        const payload = {
+            source: "client",
+            statut: "en_attente",
+            cree_par: user.id,
+            nom: $("risque-nom")?.value.trim() || "",
+            nationalite: natVisible ? ($("risque-nationalite")?.value.trim() || null) : null,
+            pays_depart: (!natVisible && !risqueSkip.trajet) ? ($("risque-trajet-depart")?.value.trim() || null) : null,
+            pays_arrivee: (!natVisible && !risqueSkip.trajet) ? ($("risque-trajet-arrivee")?.value.trim() || null) : null,
+            pays_inconnu: !natVisible && risqueSkip.trajet,
+            telephone: risqueSkip.numero ? null : ($("risque-numero")?.value.trim() || null),
+            email: risqueSkip.mail ? null : ($("risque-mail")?.value.trim() || null),
+            cause: $("risque-cause")?.value.trim() || ""
+        };
+        const bouton = els.risqueEnvoyer;
+        if (bouton) {
+            bouton.disabled = true;
+            bouton.textContent = "Envoi…";
+        }
+        try {
+            const { error } = await sb.from("personnes_risque").insert(payload);
+            if (error) throw error;
+            etapeRisque("envoye");
+        } catch (error) {
+            console.error("Envoi personne a risque impossible :", error);
+            showToast(error?.message || "Envoi impossible. Réessayez.", "error");
+            if (bouton) {
+                bouton.disabled = false;
+                bouton.textContent = "Envoyer";
+            }
+        }
     }
 
     function ouvrirRisqueModal() {
@@ -1131,9 +1177,10 @@
         $("risque-numero-jsaispas")?.addEventListener("click", () => basculerRisqueSkip("numero", !risqueSkip.numero));
         $("risque-mail-jsaispas")?.addEventListener("click", () => basculerRisqueSkip("mail", !risqueSkip.mail));
         els.risqueEnvoyer?.addEventListener("click", () => {
-            // Validation : tous les champs obligatoires sauf « Je ne sais pas » clique.
-            // L'envoi (base/carte/admin en attente) sera branche a l'etape suivante.
-            validerRisqueForm();
+            // Validation : tous les champs obligatoires sauf « Je ne sais pas » clique,
+            // puis envoi en base (source client, statut en_attente).
+            if (!validerRisqueForm()) return;
+            envoyerRisque();
         });
         ["risque-nom", "risque-cause", "risque-nationalite", "risque-trajet-depart",
          "risque-trajet-arrivee", "risque-numero", "risque-mail"].forEach((id) => {

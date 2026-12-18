@@ -48,7 +48,7 @@
     <script defer src="offer-card.js?v=20261208b"></script>
     <script defer src="results-card.js?v=20261208a"></script>
     <script defer src="demand-modal.js?v=20261216a"></script>
-    <script defer src="results.js?v=20261218e"></script>
+    <script defer src="results.js?v=20261219a"></script>
 </head>
 
 <body class="results-page">
@@ -506,6 +506,11 @@
                         <input id="risque-mail" type="email" maxlength="160" autocomplete="off" placeholder="Ex. nom@exemple.com" required aria-required="true">
                         <button type="button" class="cc-btn cc-btn-secondary cc-risque-jsaispas cc-risque-jsaispas--bas" id="risque-mail-jsaispas" aria-pressed="false">Je ne sais pas</button>
                     </div>
+                </section>
+                <!-- 19/12/2026 — confirmation apres l'envoi en base (idee Yoyo :
+                     « nous essaierons de contacter cette personne... »). -->
+                <section class="cc-risque-step" data-risque-step="envoye" hidden>
+                    <p class="cc-risque-texte">Merci. Nous essaierons de contacter cette personne pour en savoir plus avant tout ajout à la liste.</p>
                 </section>
             </div>
             <footer class="cc-modal-foot" id="risque-modal-foot" hidden>
