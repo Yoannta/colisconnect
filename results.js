@@ -982,8 +982,47 @@
         if (card) card.focus({ preventScroll: true });
     }
 
+    // Nationalite <-> Trajet de disparition : le bouton « Je ne sais pas » remplace
+    // le champ pays par deux champs pays (depart + arrivee), tous facultatifs.
+    function modeRisquePays(mode) {
+        const nat = $("risque-nationalite-bloc");
+        const trajet = $("risque-trajet-bloc");
+        if (nat) nat.hidden = mode === "trajet";
+        if (trajet) trajet.hidden = mode !== "trajet";
+    }
+
+    function reinitialiserRisqueForm() {
+        ["risque-nom", "risque-numero", "risque-mail", "risque-nationalite",
+         "risque-cause", "risque-trajet-depart", "risque-trajet-arrivee"].forEach((id) => {
+            const el = $(id);
+            if (el) {
+                el.value = "";
+                el.classList.remove("is-invalid");
+            }
+        });
+        modeRisquePays("nationalite");
+    }
+
+    function validerRisqueForm() {
+        // Nom et cause = obligatoires ; numero, mail, nationalite/trajet restent
+        // facultatifs (sans mention « facultatif » visible : demande Yoyo).
+        let premierVide = null;
+        [$("risque-nom"), $("risque-cause")].forEach((el) => {
+            if (!el) return;
+            const vide = !String(el.value || "").trim();
+            el.classList.toggle("is-invalid", vide);
+            if (vide && !premierVide) premierVide = el;
+        });
+        if (premierVide) {
+            premierVide.focus();
+            return false;
+        }
+        return true;
+    }
+
     function ouvrirRisqueModal() {
         if (!els.risqueModal) return;
+        reinitialiserRisqueForm();
         etapeRisque("choix");
         els.risqueModal.hidden = false;
         document.documentElement.classList.add("cc-modal-open");
@@ -1012,6 +1051,20 @@
         });
         els.risqueRetour?.addEventListener("click", () => etapeRisque("choix"));
         els.risqueCompris?.addEventListener("click", fermerRisqueModal);
+        $("risque-jsaispas")?.addEventListener("click", () => {
+            const nat = $("risque-nationalite");
+            if (nat) nat.value = "";
+            modeRisquePays("trajet");
+            $("risque-trajet-depart")?.focus();
+        });
+        els.risqueEnvoyer?.addEventListener("click", () => {
+            // Etape 1 : nom + cause obligatoires. L'envoi (base/carte/admin en attente)
+            // sera branche a l'etape suivante.
+            validerRisqueForm();
+        });
+        ["risque-nom", "risque-cause"].forEach((id) => {
+            $(id)?.addEventListener("input", () => $(id)?.classList.remove("is-invalid"));
+        });
         document.addEventListener("keydown", (event) => {
             if (event.key !== "Escape") return;
             if (els.risqueModal && !els.risqueModal.hidden) {
@@ -2192,7 +2245,8 @@
             datalist.innerHTML = countryOptions.map((country) => `<option value="${esc(country)}">`).join("");
         }
         if (CC.setupCountryInput) {
-            ["search-origin", "search-dest", "mf-origin", "mf-dest", "demand-origin", "demand-destination"]
+            ["search-origin", "search-dest", "mf-origin", "mf-dest", "demand-origin", "demand-destination",
+             "risque-nationalite", "risque-trajet-depart", "risque-trajet-arrivee"]
                 .forEach((id) => {
                     const input = $(id);
                     if (input) CC.setupCountryInput(input);

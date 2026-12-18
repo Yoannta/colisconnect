@@ -33,7 +33,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,700;0,800;1,700;1,800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="assets/flag-icons/css/flag-icons.min.css">
-    <link rel="stylesheet" href="style.css?v=20261218c">
+    <link rel="stylesheet" href="style.css?v=20261218d">
     <link rel="stylesheet" href="results-refonte.css?v=20261103a">
     <link rel="stylesheet" href="demand-modal.css?v=4">
 
@@ -48,7 +48,7 @@
     <script defer src="offer-card.js?v=20261208b"></script>
     <script defer src="results-card.js?v=20261208a"></script>
     <script defer src="demand-modal.js?v=20261216a"></script>
-    <script defer src="results.js?v=20261218c"></script>
+    <script defer src="results.js?v=20261218d"></script>
 </head>
 
 <body class="results-page">
@@ -457,7 +457,40 @@
                 <section class="cc-risque-step" data-risque-step="hors" hidden>
                     <div class="cc-field">
                         <label for="risque-nom">Nom de la personne</label>
-                        <input id="risque-nom" type="text" maxlength="120" autocomplete="off" placeholder="Ex. Nom Prénom">
+                        <input id="risque-nom" type="text" maxlength="120" autocomplete="off" placeholder="Ex. Nom Prénom" required aria-required="true">
+                    </div>
+                    <div class="cc-field">
+                        <label for="risque-cause">Cause de la dangerosité</label>
+                        <textarea id="risque-cause" rows="3" maxlength="1000" placeholder="Ex. Il a volé mon colis et a disparu" required aria-required="true"></textarea>
+                    </div>
+                    <!-- 18/12/2026 — champs facultatifs places plus bas, sans mention « facultatif ».
+                         Nationalite = champ pays datalist du site (CC.setupCountryInput) ; le bouton
+                         « Je ne sais pas » la remplace par « Trajet de disparition » (depart + arrivee). -->
+                    <div class="cc-field" id="risque-nationalite-bloc">
+                        <label for="risque-nationalite">Nationalité</label>
+                        <div class="cc-risque-pays-row">
+                            <div class="cc-risque-pays-champ">
+                                <input id="risque-nationalite" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Sénégal">
+                            </div>
+                            <button type="button" class="cc-btn cc-btn-secondary cc-risque-jsaispas" id="risque-jsaispas">Je ne sais pas</button>
+                        </div>
+                    </div>
+                    <div class="cc-field" id="risque-trajet-bloc" hidden>
+                        <p class="cc-risque-sous-titre">Trajet de disparition</p>
+                        <div class="cc-risque-trajet-grid">
+                            <div class="cc-field">
+                                <label for="risque-trajet-depart">Pays de départ</label>
+                                <div class="cc-risque-pays-champ">
+                                    <input id="risque-trajet-depart" type="text" maxlength="80" autocomplete="off" placeholder="Ex. France">
+                                </div>
+                            </div>
+                            <div class="cc-field">
+                                <label for="risque-trajet-arrivee">Pays d'arrivée</label>
+                                <div class="cc-risque-pays-champ">
+                                    <input id="risque-trajet-arrivee" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Sénégal">
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="cc-field">
                         <label for="risque-numero">Numéro de téléphone</label>
@@ -466,14 +499,6 @@
                     <div class="cc-field">
                         <label for="risque-mail">Adresse e-mail</label>
                         <input id="risque-mail" type="email" maxlength="160" autocomplete="off" placeholder="Ex. nom@exemple.com">
-                    </div>
-                    <div class="cc-field">
-                        <label for="risque-nationalite">Nationalité</label>
-                        <input id="risque-nationalite" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Sénégalaise">
-                    </div>
-                    <div class="cc-field">
-                        <label for="risque-cause">Cause de la dangerosité</label>
-                        <textarea id="risque-cause" rows="3" maxlength="1000" placeholder="Ex. Il a volé mon colis et a disparu"></textarea>
                     </div>
                 </section>
             </div>
