@@ -269,27 +269,21 @@
         var zone = el("admin-aide-messages");
         if (zone) zone.innerHTML = '<p class="admin-empty">Ouverture…</p>';
 
-        var ligne = etat.lignes.filter(function (l) { return String(l.user_id) === String(userId); })[0];
-        if (ligne) {
-            var ids = filsDe(userId, ligne.thread_id);
-            etat.fil = { thread_id: filSupport(userId, ligne.thread_id), threads: ids,
-                         user_id: userId, nom: nom, source: ligne.source };
-            chargerMessages(ids);
-            return;
-        }
-
-        // On cherche D'ABORD le fil existant : l'index unique (un seul fil « support »
-        // par personne) faisait echouer un insert aveugle quand la conversation
-        // existait deja — le bouton affichait « impossible d'ouvrir » alors qu'il
-        // suffisait de reprendre le fil. Defaut trouve par le banc Playwright.
+        // 19/12/2026 — BUGFIX « Contacter » : on lit TOUS les fils de la personne
+        // directement en base, sans dependre de etat.lignes (vide si la section Aide
+        // n'a jamais ete ouverte, ou perime). Avant, on ne cherchait que le fil
+        // source='support' : tout l'historique litige/support etait perdu et on
+        // ouvrait un fil vide. Un seul fil support par personne (index unique) :
+        // on le reutilise ; on ne le cree que s'il n'existe pas encore.
         bd().from("support_threads")
-            .select("id, user_id, source")
+            .select("id, user_id, source, statut, updated_at")
             .eq("user_id", userId)
-            .eq("source", "support")
-            .maybeSingle()
+            .order("created_at", { ascending: true })
             .then(function (r) {
                 if (r.error) throw r.error;
-                if (r.data) return r.data;
+                var fils = r.data || [];
+                var support = fils.filter(function (f) { return f.source === "support"; })[0];
+                if (support) return { fils: fils, replyId: Number(support.id) };
                 return bd().from("support_threads")
                     .insert({ user_id: userId, source: "support", sujet: "Message de l'equipe" })
                     .select("id, user_id, source, statut, updated_at")
@@ -297,13 +291,20 @@
                     .then(function (r2) {
                         if (r2.error) throw r2.error;
                         if (!r2.data) throw new Error("fil non cree");
-                        return r2.data;
+                        return { fils: fils.concat([r2.data]), replyId: Number(r2.data.id) };
                     });
             })
-            .then(function (fil) {
-                etat.fil = { thread_id: fil.id, threads: [Number(fil.id)], user_id: userId,
-                             nom: nom || "", source: "support" };
-                chargerMessages([fil.id]);
+            .then(function (res) {
+                var fils = res.fils || [];
+                var ids = fils.map(function (f) { return Number(f.id); });
+                var aLitige = fils.some(function (f) { return f.source === "litige"; });
+                etat.fil = { thread_id: res.replyId, threads: ids, user_id: userId,
+                             nom: nom || "", source: aLitige ? "litige" : "support" };
+                if (titre) {
+                    titre.textContent = (nom || "Utilisateur") + " — "
+                        + (ids.length > 1 ? "toute la conversation" : (etat.fil.source === "litige" ? "litige" : "support"));
+                }
+                chargerMessages(ids);
                 chargerListe();
             })
             .catch(function (e) {
