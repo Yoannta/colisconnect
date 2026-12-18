@@ -184,6 +184,10 @@
                     + echappe(m.action_ref) + '">Retirer ma publication de risque</button>'
                     + '</div>';
             }
+            if (m.action === "risque_republier" && m.action_ref) {
+                bouton = '<button type="button" class="chat-bubble-action" data-republier-risque="'
+                    + echappe(m.action_ref) + '">Republier ma publication de risque</button>';
+            }
             return '<div class="chat-msg-row ' + (moi ? "chat-msg-right" : "chat-msg-left") + '">'
                 + '<div class="' + (moi ? "chat-bubble-user" : "chat-bubble-traveler") + '">'
                 + echappe(m.texte).replace(/\n/g, "<br>")
@@ -460,24 +464,114 @@
         });
     }
 
-    /* ---------- retirer UNE publication de risque (celle du message cliqué) ---------- */
-    function retirerRisquePublication(ref, bouton) {
+    /* ---------- retirer / republier UNE publication de risque (celle du message) ----------
+       19/12/2026 : le retrait demande la raison dans une popup puis l'Edge Function
+       risque-message (action=retirer) met a jour LA publication (meme id), efface les
+       boutons des anciens messages et poste le message LIA de retrait avec le bouton
+       Republier. Republier (action=republier) remet la MEME publication en attente et
+       poste un nouveau message LIA avec Modifier / Retirer. */
+    var retraitRisque = { ref: null };
+
+    function brancherModaleRisque() {
+        var m = modalEl("cc-risque-retrait-modal");
+        if (!m || m.dataset.bound === "1") return;
+        m.dataset.bound = "1";
+        var f = modalEl("cc-risque-retrait-fermer");
+        if (f) f.addEventListener("click", fermerRetraitRisque);
+        var v = modalEl("cc-risque-retrait-valider");
+        if (v) v.addEventListener("click", envoyerRetraitRisque);
+        m.addEventListener("click", function (ev) { if (ev.target === m) fermerRetraitRisque(); });
+        m.addEventListener("keydown", function (ev) { if (ev.key === "Escape") fermerRetraitRisque(); });
+    }
+
+    function assurerModaleRisque() {
+        if (!modalEl("cc-risque-retrait-modal")) {
+            var d = document.createElement("div");
+            d.innerHTML = ''
+                + '<div id="cc-risque-retrait-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cc-risque-retrait-titre">'
+                + '  <div class="modal-card cc-litige-card">'
+                + '    <button type="button" class="close-modal" id="cc-risque-retrait-fermer" aria-label="Fermer">x</button>'
+                + '    <h2 id="cc-risque-retrait-titre">Retirer ma publication de risque</h2>'
+                + '    <p class="cc-litige-intro">Expliquez-nous pourquoi vous retirez cette publication.</p>'
+                + '    <label for="cc-risque-retrait-raison">Raison du retrait</label>'
+                + '    <textarea id="cc-risque-retrait-raison" rows="4" maxlength="1000"></textarea>'
+                + '    <p id="cc-risque-retrait-erreur" class="cc-litige-erreur"></p>'
+                + '    <button type="button" class="btn primary" id="cc-risque-retrait-valider">Retirer ma publication</button>'
+                + '  </div>'
+                + '</div>';
+            document.body.appendChild(d.firstChild);
+        }
+        brancherModaleRisque();
+    }
+
+    function erreurRetraitRisque(t) { var z = modalEl("cc-risque-retrait-erreur"); if (z) z.textContent = t || ""; }
+
+    function fermerRetraitRisque() {
+        var m = modalEl("cc-risque-retrait-modal");
+        if (m) m.classList.add("hidden");
+        retraitRisque.ref = null;
+    }
+
+    function ouvrirRetraitRisque(ref) {
+        assurerModaleRisque();
+        retraitRisque.ref = ref;
+        var t = modalEl("cc-risque-retrait-raison");
+        if (t) t.value = "";
+        erreurRetraitRisque("");
+        var v = modalEl("cc-risque-retrait-valider");
+        if (v) { v.disabled = false; v.textContent = "Retirer ma publication"; }
+        var m = modalEl("cc-risque-retrait-modal");
+        if (m) m.classList.remove("hidden");
+        if (t) t.focus();
+    }
+
+    function appelerRisqueMessage(corps) {
         var sb = bd();
-        if (!sb || !ref) return;
-        var bloc = bouton && bouton.closest ? bouton.closest(".chat-bubble-actions") : null;
-        var boutons = bloc ? bloc.querySelectorAll("button") : null;
-        if (boutons) Array.prototype.forEach.call(boutons, function (b) { b.disabled = true; });
-        sb.rpc("cc_risque_retirer", { p_id: Number(ref) }).then(function (r) {
-            if (r && r.error) throw r.error;
-            if (bouton) bouton.disabled = true;
-            if (boutons) Array.prototype.forEach.call(boutons, function (b) { b.disabled = true; });
-            if (bloc) {
-                bloc.innerHTML = '<span class="chat-bubble-action" aria-disabled="true">Publication de risque retirée.</span>';
-            }
+        if (!sb || !sb.functions || typeof sb.functions.invoke !== "function") {
+            return Promise.reject(new Error("Fonction serveur indisponible."));
+        }
+        return sb.functions.invoke("risque-message", { body: corps }).then(function (res) {
+            if (res && res.error) throw res.error;
+            var data = res && res.data;
+            if (!data || !data.success) throw new Error((data && data.erreur) || "Action impossible.");
+            return data;
+        });
+    }
+
+    function envoyerRetraitRisque() {
+        if (!retraitRisque.ref) return;
+        var champ = modalEl("cc-risque-retrait-raison");
+        var raison = champ ? String(champ.value || "").trim() : "";
+        if (raison.length < 5) {
+            erreurRetraitRisque("Merci d'indiquer la raison du retrait (au moins 5 caractères).");
+            if (champ) champ.focus();
+            return;
+        }
+        erreurRetraitRisque("");
+        var bouton = modalEl("cc-risque-retrait-valider");
+        if (bouton) { bouton.disabled = true; bouton.textContent = "Envoi…"; }
+        var ref = retraitRisque.ref;
+        appelerRisqueMessage({ action: "retirer", risque_id: Number(ref), raison: raison }).then(function () {
+            fermerRetraitRisque();
+            chargerMessages();
+            chargerApercu();
         }).catch(function (e) {
-            console.error("[support] retrait publication risque impossible :", e);
-            if (boutons) Array.prototype.forEach.call(boutons, function (b) { b.disabled = false; });
-            alert("Retrait impossible : " + ((e && e.message) || "réessayez."));
+            console.error("[support] retrait risque impossible :", e);
+            erreurRetraitRisque((e && e.message) || "Retrait impossible. Réessayez.");
+            if (bouton) { bouton.disabled = false; bouton.textContent = "Retirer ma publication"; }
+        });
+    }
+
+    function republierRisquePublication(ref, bouton) {
+        if (!ref) return;
+        if (bouton) { bouton.disabled = true; bouton.textContent = "Republication…"; }
+        appelerRisqueMessage({ action: "republier", risque_id: Number(ref) }).then(function () {
+            chargerMessages();
+            chargerApercu();
+        }).catch(function (e) {
+            console.error("[support] republication risque impossible :", e);
+            if (bouton) { bouton.disabled = false; bouton.textContent = "Republier ma publication de risque"; }
+            alert("Republication impossible : " + ((e && e.message) || "réessayez."));
         });
     }
 
@@ -504,7 +598,9 @@
                         return;
                     }
                     var rr = ev.target && ev.target.closest ? ev.target.closest("[data-retirer-risque]") : null;
-                    if (rr) { ev.preventDefault(); retirerRisquePublication(rr.getAttribute("data-retirer-risque"), rr); return; }
+                    if (rr) { ev.preventDefault(); ouvrirRetraitRisque(rr.getAttribute("data-retirer-risque")); return; }
+                    var rp = ev.target && ev.target.closest ? ev.target.closest("[data-republier-risque]") : null;
+                    if (rp) { ev.preventDefault(); republierRisquePublication(rp.getAttribute("data-republier-risque"), rp); return; }
                     var r = ev.target && ev.target.closest ? ev.target.closest("[data-retirer-plainte]") : null;
                     if (r) { ev.preventDefault(); ouvrirModale("retrait", r.getAttribute("data-retirer-plainte")); return; }
                     var c = ev.target && ev.target.closest ? ev.target.closest("[data-porter-plainte]") : null;
@@ -534,6 +630,8 @@
                 mPopup.addEventListener("click", function (ev) { if (ev.target === mPopup) fermerModale(); });
                 mPopup.addEventListener("keydown", function (ev) { if (ev.key === "Escape") fermerModale(); });
             }
+
+            assurerModaleRisque();
 
             var retour = el("support-back-btn");
             if (retour) retour.addEventListener("click", fermer);

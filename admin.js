@@ -516,7 +516,7 @@ ${agreementBtn}
 <button type="button" class="btn danger sm" data-risque-annuler="${id}">Annuler le risque</button>`
                 : etat === "active"
                     ? `<button type="button" class="btn danger sm" data-risque-annuler="${id}">Annuler le risque</button>`
-                    : "—";
+                    : `<button type="button" class="btn warn sm" data-risque-retablir="${id}">Rétablir le risque</button>`;
             return `<tr>
 <td title="ID du client ayant rempli le formulaire">${escapeHtml(r.cree_par || "-")}</td>
 <td>${escapeHtml(r.nom || "-")}</td>
@@ -557,14 +557,20 @@ ${agreementBtn}
             showToast("Session admin requise.");
             return Promise.resolve();
         }
+        // 19/12/2026 — Retablir : supprimer -> attente (ne publie pas), comme un
+        // retour arriere d'etat ; Confirmer seulement depuis attente ; Annuler depuis
+        // attente/active.
+        const patch = statut === "en_attente"
+            ? { statut: "en_attente", traite_le: null, traite_par: null }
+            : { statut, traite_le: new Date().toISOString(), traite_par: state.user.id };
         return refreshAfterAction(async () => {
             let q = window.ccSupabase
                 .from("personnes_risque")
-                .update({ statut, traite_le: new Date().toISOString(), traite_par: state.user.id })
+                .update(patch)
                 .eq("id", Number(id));
-            // Confirmer seulement une publication en attente ; Annuler accepte
-            // aussi une publication deja active (etat -> supprimer).
-            q = statut === "confirme" ? q.eq("statut", "en_attente") : q.in("statut", ["en_attente", "confirme"]);
+            if (statut === "confirme") q = q.eq("statut", "en_attente");
+            else if (statut === "annule") q = q.in("statut", ["en_attente", "confirme"]);
+            else q = q.eq("statut", "annule");
             const { data, error } = await q.select("id");
             if (error) throw error;
             if (!data || !data.length) throw new Error("Mise a jour refusee (droits admin ou etat incompatible).");
@@ -833,6 +839,13 @@ ${agreementBtn}
                 const id = annuler.getAttribute("data-risque-annuler");
                 if (!window.confirm("Annuler ce signalement ? Il sera retire de la liste en attente.")) return;
                 majRisqueStatut(id, "annule", "Signalement annule.");
+                return;
+            }
+            const retablir = target.closest("[data-risque-retablir]");
+            if (retablir) {
+                const id = retablir.getAttribute("data-risque-retablir");
+                if (!window.confirm("Rétablir ce risque ? La publication repassera en attente de confirmation.")) return;
+                majRisqueStatut(id, "en_attente", "Risque rétabli en attente.");
             }
         });
         els.risqueCauseClose?.addEventListener("click", fermerCauseRisque);

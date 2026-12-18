@@ -2517,6 +2517,8 @@
         // 19/12/2026 — modification d'une publication depuis le chat support
         const modRisque = new URLSearchParams(window.location.search).get("modifierRisque");
         if (modRisque && /^\d+$/.test(modRisque)) {
+            // 19/12/2026 — la modale s'ouvre SUR la section Personnes a risque (plus la section normale).
+            setSection("risque");
             window.setTimeout(() => ouvrirRisqueModification(modRisque), 250);
         }
     }

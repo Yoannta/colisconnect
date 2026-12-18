@@ -506,7 +506,20 @@
   </div>
 </div>
 
-    <script src="support-chat.js?v=20261219a" defer></script>
+    <!-- 19/12/2026 — popup de retrait d'une publication de personne a risque -->
+    <div id="cc-risque-retrait-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cc-risque-retrait-titre">
+      <div class="modal-card cc-litige-card">
+        <button type="button" class="close-modal" id="cc-risque-retrait-fermer" aria-label="Fermer">x</button>
+        <h2 id="cc-risque-retrait-titre">Retirer ma publication de risque</h2>
+        <p class="cc-litige-intro">Expliquez-nous pourquoi vous retirez cette publication.</p>
+        <label for="cc-risque-retrait-raison">Raison du retrait</label>
+        <textarea id="cc-risque-retrait-raison" rows="4" maxlength="1000" placeholder="Dites-nous en quelques mots pourquoi vous retirez cette publication."></textarea>
+        <p id="cc-risque-retrait-erreur" class="cc-litige-erreur"></p>
+        <button type="button" class="btn primary" id="cc-risque-retrait-valider">Retirer ma publication</button>
+      </div>
+    </div>
+
+    <script src="support-chat.js?v=20261219b" defer></script>
 
 </body>
 
