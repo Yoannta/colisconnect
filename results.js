@@ -21,7 +21,8 @@
     const isMobile = () => mq.matches;
 
     const state = {
-        section: "traveler",              // traveler | cargo | demand
+        section: "traveler",              // traveler | cargo | demand | risque
+        previousSection: "traveler",      // section d'ou l'on revient apres « Personnes a risque »
         subSection: "traveler",           // dernier choix Simple / Cargo de la famille Offres
         currency: "EUR",
         filters: {
@@ -62,6 +63,7 @@
     const els = {
         shell: $("results-shell"),
         headline: $("results-headline"),
+        risqueBack: $("risque-back"),
         subtitle: $("results-subtitle"),
         counter: $("results-counter"),
         demandCreate: $("demand-create-btn"),
@@ -281,10 +283,20 @@
             loading: "Chargement des demandes…",
             refresh: "Actualisation des demandes…",
             empty: "demande"
+        },
+        // 18/12/2026 — section publique « Personnes a risque » (meme page, meme
+        // mecanisme de section que Simple / Cargo / Demande).
+        risque: {
+            title: "Personnes à risque",
+            subtitle: "Comptes suspendus après un litige sans réponse.",
+            loading: "Chargement…",
+            refresh: "",
+            empty: "personne"
         }
     };
 
     function counterLabel(count) {
+        if (state.section === "risque") return `${count} personne${count > 1 ? "s" : ""} à risque`;
         if (state.section === "demand") return `${count} demande${count > 1 ? "s" : ""}`;
         if (state.section === "cargo") return `${count} cargo${count > 1 ? "s" : ""} disponible${count > 1 ? "s" : ""}`;
         return `${count} voyageur${count > 1 ? "s" : ""} disponible${count > 1 ? "s" : ""}`;
@@ -318,6 +330,7 @@
     // ─────────────────────────────────────────────────────────────
     function chipsFor(filters, section) {
         const chips = [];
+        if (section === "risque") return chips;
         if (filters.origin) chips.push({ key: "origin", label: `Départ : ${filters.origin}` });
         if (filters.destination) chips.push({ key: "destination", label: `Arrivée : ${filters.destination}` });
         if (filters.date) chips.push({ key: "date", label: `Date : ${shortFr(filters.date) || filters.date}` });
@@ -612,19 +625,34 @@
         return { own, others };
     }
 
+    // 18/12/2026 — acces a la section « Personnes a risque » : le bouton vit sur
+    // la LIGNE du titre « Toutes les offres » (pas un ecran separe). Demande Yoyo.
+    function groupHeadHtml(label) {
+        if (label === "Toutes les offres") {
+            return `<div class="cc-group-head-row">
+              <h2 class="cc-group-head">${esc(label)}</h2>
+              <button type="button" class="cc-risque-trigger" data-open-risque aria-label="Voir les personnes à risque">
+                <svg class="cc-risque-ico" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l13 24H3z"></path><path d="M16 11v7M16 23v.5"></path></svg>
+                <span>Personnes à risque</span>
+              </button>
+            </div>`;
+        }
+        return `<h2 class="cc-group-head">${esc(label)}</h2>`;
+    }
+
     function groupHtml(own, others, renderCard, ownLabel, otherLabel, innerClass) {
         const gridClass = innerClass || "cc-card-grid cc-card-grid--inner";
         const groups = [];
         if (own.length) {
             groups.push(`<section class="cc-group" aria-label="${esc(ownLabel)}">
-              <h2 class="cc-group-head">${esc(ownLabel)}</h2>
+              ${groupHeadHtml(ownLabel)}
               <div class="${gridClass}">${own.map(renderCard).join("")}</div>
             </section>`);
         }
         if (others.length) {
             const label = own.length ? otherLabel : (state.section === "demand" ? "Toutes les demandes" : "Toutes les offres");
             groups.push(`<section class="cc-group" aria-label="${esc(label)}">
-              <h2 class="cc-group-head">${esc(label)}</h2>
+              ${groupHeadHtml(label)}
               <div class="${gridClass}">${others.map(renderCard).join("")}</div>
             </section>`);
         }
@@ -872,6 +900,57 @@
         setBusy(false);
     }
 
+    // ─────────────────────────────────────────────────────────────
+    // Personnes a risque — PROTOTYPE 18/12/2026 (donnees FICTIVES)
+    // La section vit dans la meme page results.html, comme Simple / Cargo / Demande.
+    // Branchement sur la vraie table suspensions_litige : etape suivante, apres la
+    // validation du rendu par Yoyo.
+    // ─────────────────────────────────────────────────────────────
+    const RISQUE_PROTOTYPE = [
+        { nom: "Awa Diop", raison: "Litige non résolu : colis déclaré perdu. Le message de l'équipe est resté sans réponse pendant 4 jours — compte suspendu." },
+        { nom: "Karim Bensaid", raison: "Paiement contesté après livraison. Relancé par chat et par e-mail pendant 4 jours sans aucune réponse." },
+        { nom: "Léa Martin", raison: "Litige pour colis endommagé non signalé. Compte suspendu à l'échéance des 4 jours sans réponse." }
+    ];
+
+    function renderRisqueCard(personne) {
+        // Reutilise le gabarit de la carte d'offre (cc3-card) : bulle d'initiale +
+        // nom en haut, puis la raison en bas. getInitials vient de offer-card.js.
+        const initiales = window.CCOfferCard?.getInitials
+            ? window.CCOfferCard.getInitials(personne.nom)
+            : String(personne.nom || "?").slice(0, 2).toUpperCase();
+        return `
+<div class="offer-wrap">
+  <article class="cc3-card cc-risque-card">
+    <img class="cc3-planet cc3-dark" src="assets/card-image-version/planet-route-cutout.png" alt="" aria-hidden="true">
+    <img class="cc3-planet cc3-light" src="assets/card-image-version/planet-route-light-cutout.png" alt="" aria-hidden="true">
+    <img class="cc3-skyline cc3-dark" src="assets/card-image-version/bottom-city-watermark.png" alt="" aria-hidden="true">
+    <img class="cc3-skyline cc3-light" src="assets/card-image-version/bottom-city-watermark-light.png" alt="" aria-hidden="true">
+    <header class="cc-risque-head">
+      <span class="cc3-avatar">${esc(initiales)}</span>
+      <span class="cc3-name">${esc(personne.nom)}</span>
+    </header>
+    <div class="cc3-rule"></div>
+    <section class="cc-risque-body">
+      <span class="cc-risque-label">Raison de la suspension</span>
+      <p class="cc-risque-raison">${esc(personne.raison)}</p>
+    </section>
+  </article>
+</div>`;
+    }
+
+    function renderRisque() {
+        if (!els.list) return;
+        const items = RISQUE_PROTOTYPE;
+        updateCounterAndTitle(items.length);
+        els.list.innerHTML = `<section class="cc-group" aria-label="Personnes à risque">
+            <div class="${OFFER_GRID_CLASS}">${items.map(renderRisqueCard).join("")}</div>
+        </section>`;
+        els.loadMore.hidden = true;
+        els.loadMoreStatus.hidden = true;
+        renderActiveChips();
+        setBusy(false);
+    }
+
     function updateCounterAndTitle(filteredCount) {
         syncHeadline();
         setCounterCount(filteredCount);
@@ -895,12 +974,19 @@
 
     function setSection(section, { focus = false } = {}) {
         if (!SECTION_META[section]) return;
+        if (section === "risque") {
+            if (state.section !== "risque") state.previousSection = state.section;
+        } else {
+            state.previousSection = section;
+        }
         state.section = section;
-        if (section !== "demand") state.subSection = section;
+        if (section !== "demand" && section !== "risque") state.subSection = section;
         syncSectionUi();
         renderActiveChips();
 
-        if (section === "demand") {
+        if (section === "risque") {
+            renderRisque();
+        } else if (section === "demand") {
             if (!state.demandsLoaded && !state.loading.demands) loadDemands();
             else renderDemands();
         } else {
@@ -909,14 +995,16 @@
             else renderOffers();
         }
         if (focus) {
-            const target = section === "demand" ? els.desktopTabs[2] : section === "cargo" ? els.desktopTabs[1] : els.desktopTabs[0];
+            const target = section === "demand" ? els.desktopTabs[2]
+                : section === "cargo" ? els.desktopTabs[1]
+                : section === "traveler" ? els.desktopTabs[0] : null;
             target?.focus();
         }
     }
 
     function syncSectionUi() {
         const section = state.section;
-        const activeTab = section === "demand" ? "demand" : section === "cargo" ? "cargo" : "traveler";
+        const activeTab = section === "demand" ? "demand" : section === "cargo" ? "cargo" : section === "traveler" ? "traveler" : "";
         const tabIds = ["traveler", "cargo", "demand"];
         els.desktopTabs.forEach((tab, index) => {
             if (!tab) return;
@@ -926,28 +1014,34 @@
         });
         els.mobileTabs.forEach((tab, index) => {
             if (!tab) return;
-            const selected = index === (section === "demand" ? 1 : 0);
+            const selected = section === "risque" ? false : index === (section === "demand" ? 1 : 0);
             tab.setAttribute("aria-selected", selected ? "true" : "false");
             tab.tabIndex = selected ? 0 : -1;
         });
 
         // Sous-switch : famille Offres seulement
         if (els.subSwitch) {
-            els.subSwitch.hidden = section === "demand";
+            els.subSwitch.hidden = section === "demand" || section === "risque";
             els.subSwitch.querySelectorAll('input[name="offer-sub"]').forEach((input) => {
                 input.checked = input.value === (section === "demand" ? state.subSection : section);
             });
         }
 
-        // Barre de recherche : variante demandes
-        if (els.searchPanel) els.searchPanel.classList.toggle("cc-search-panel--demand", section === "demand");
+        // Barre de recherche : variante demandes (masquee dans la section risque)
+        if (els.searchPanel) {
+            els.searchPanel.classList.toggle("cc-search-panel--demand", section === "demand");
+            els.searchPanel.hidden = section === "risque";
+        }
         if (els.searchWeightField) els.searchWeightField.hidden = section === "demand";
         if (els.searchCapacityField) els.searchCapacityField.hidden = section !== "demand";
         if (els.searchOptions) els.searchOptions.hidden = section === "demand";
         if (els.demandCreate) els.demandCreate.hidden = section !== "demand";
         if (els.demandCreateMobile) els.demandCreateMobile.hidden = section !== "demand";
+        if (els.floating) els.floating.hidden = section === "risque";
+        if (els.risqueBack) els.risqueBack.hidden = section !== "risque";
         if (els.resultsPanel) {
-            const label = isMobile()
+            const label = section === "risque" ? "results-headline"
+                : isMobile()
                 ? (section === "demand" ? "mobile-tab-demand" : "mobile-tab-traveler")
                 : (section === "demand" ? "tab-demand" : section === "cargo" ? "tab-cargo" : "tab-traveler");
             els.resultsPanel.setAttribute("aria-labelledby", label);
@@ -1051,6 +1145,9 @@
                 if (state.section !== "demand") setSection(state.subSection);
             });
         });
+        els.risqueBack?.addEventListener("click", () => {
+            setSection(state.previousSection || state.subSection || "traveler");
+        });
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -1132,6 +1229,11 @@
     }
 
     function handleListClick(event) {
+        const risqueTrigger = event.target.closest("[data-open-risque]");
+        if (risqueTrigger) {
+            setSection("risque");
+            return;
+        }
         const action = event.target.closest("[data-action]");
         if (action) {
             const name = action.getAttribute("data-action");
@@ -2038,6 +2140,8 @@
                 syncSectionUi();
                 if (state.section === "demand") {
                     if (state.demandsLoaded) renderDemands();
+                } else if (state.section === "risque") {
+                    renderRisque();
                 } else if (state.offersLoaded) {
                     renderOffers();
                 }

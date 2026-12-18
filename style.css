@@ -21657,3 +21657,131 @@ body.cc-banniere-active .site-header { top: var(--cc-banner-h, 0px); }
 .cc-restreint-card .cc-restreint-texte { margin: 0 0 16px; color: inherit; line-height: 1.5; text-align: left; }
 .cc-restreint-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .cc-restreint-actions .btn { text-decoration: none; }
+
+
+/* ============================================================
+   18/12/2026 — SECTION « PERSONNES A RISQUE » (page de recherche)
+   Bouton d'acces sur la ligne « Toutes les offres » + section commutee
+   (titre + fleche de retour + cartes au gabarit cc3 : initiale + nom,
+   puis la raison). Le bouton reprend le triangle d'alerte deja utilise
+   par les erreurs (results.js, errorHtml).
+   ============================================================ */
+body.results-page .cc-page-title-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+body.results-page .cc-risque-back {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #f2ece1;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+body.results-page .cc-risque-back:hover {
+    border-color: rgba(212, 163, 69, 0.5);
+    background: rgba(212, 163, 69, 0.12);
+}
+body.results-page .cc-risque-back:focus-visible,
+body.results-page .cc-risque-trigger:focus-visible {
+    outline: 2px solid var(--cc-accent, #d4a345);
+    outline-offset: 2px;
+}
+body.results-page .cc-risque-back svg { width: 18px; height: 18px; }
+
+body.results-page .cc-group-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+body.results-page .cc-risque-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px !important;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #f2ece1;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+body.results-page .cc-risque-trigger:hover {
+    border-color: rgba(212, 163, 69, 0.5);
+    background: rgba(212, 163, 69, 0.12);
+    transform: translateY(-1px);
+}
+body.results-page .cc-risque-ico {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: #e8b23a;
+}
+
+/* Carte personne a risque : même cadre que .cc3-card ; en-tete initiale + nom,
+   puis la raison. Les marges internes passent par display:flex/gap car
+   « .cards-list .cc3-card * » force margin/padding a 0 en !important. */
+body.results-page .cc-risque-head {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+body.results-page .cc-risque-head .cc3-name {
+    font-size: 0.95rem;
+    line-height: 1.15;
+    white-space: normal;
+}
+body.results-page .cc-risque-body {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+body.results-page .cc-risque-label {
+    color: #d29a22;
+    font-size: 0.62rem;
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: none;
+}
+body.results-page .cc-risque-raison {
+    margin: 0 !important;
+    color: #d6d3cd;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    font-weight: 400;
+    text-align: left;
+}
+
+/* Mode clair */
+body.results-page.light .cc-risque-back,
+body.results-page.light .cc-risque-trigger {
+    color: #2b2a26;
+    border-color: rgba(20, 20, 20, 0.15);
+    background: rgba(210, 154, 34, 0.1);
+    box-shadow: 0 6px 16px rgba(65, 55, 38, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+body.results-page.light .cc-risque-ico { color: #a87612; }
+body.results-page.light .cc-risque-label { color: #a87612; }
+body.results-page.light .cc-risque-raison { color: #47433c; }
