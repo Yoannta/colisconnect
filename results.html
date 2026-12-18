@@ -33,7 +33,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,700;0,800;1,700;1,800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="assets/flag-icons/css/flag-icons.min.css">
-    <link rel="stylesheet" href="style.css?v=20261218d">
+    <link rel="stylesheet" href="style.css?v=20261218e">
     <link rel="stylesheet" href="results-refonte.css?v=20261103a">
     <link rel="stylesheet" href="demand-modal.css?v=4">
 
@@ -48,7 +48,7 @@
     <script defer src="offer-card.js?v=20261208b"></script>
     <script defer src="results-card.js?v=20261208a"></script>
     <script defer src="demand-modal.js?v=20261216a"></script>
-    <script defer src="results.js?v=20261218d"></script>
+    <script defer src="results.js?v=20261218e"></script>
 </head>
 
 <body class="results-page">
@@ -463,42 +463,48 @@
                         <label for="risque-cause">Cause de la dangerosité</label>
                         <textarea id="risque-cause" rows="3" maxlength="1000" placeholder="Ex. Il a volé mon colis et a disparu" required aria-required="true"></textarea>
                     </div>
-                    <!-- 18/12/2026 — champs facultatifs places plus bas, sans mention « facultatif ».
-                         Nationalite = champ pays datalist du site (CC.setupCountryInput) ; le bouton
-                         « Je ne sais pas » la remplace par « Trajet de disparition » (depart + arrivee). -->
+                    <!-- 18/12/2026 — TOUS les champs sont obligatoires par defaut : chaque champ
+                         que l'utilisateur peut ignorer porte un bouton « Je ne sais pas » qui le
+                         rend facultatif (demande Yoyo). Nationalite = datalist pays du site. -->
                     <div class="cc-field" id="risque-nationalite-bloc">
                         <label for="risque-nationalite">Nationalité</label>
                         <div class="cc-risque-pays-row">
                             <div class="cc-risque-pays-champ">
-                                <input id="risque-nationalite" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Sénégal">
+                                <input id="risque-nationalite" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Sénégal" required aria-required="true">
                             </div>
-                            <button type="button" class="cc-btn cc-btn-secondary cc-risque-jsaispas" id="risque-jsaispas">Je ne sais pas</button>
+                            <button type="button" class="cc-btn cc-btn-secondary cc-risque-jsaispas" id="risque-jsaispas" aria-pressed="false">Je ne sais pas</button>
                         </div>
                     </div>
                     <div class="cc-field" id="risque-trajet-bloc" hidden>
                         <p class="cc-risque-sous-titre">Trajet de disparition</p>
-                        <div class="cc-risque-trajet-grid">
-                            <div class="cc-field">
+                        <div class="cc-risque-trajet-ligne">
+                            <div class="cc-field cc-risque-trajet-champ">
                                 <label for="risque-trajet-depart">Pays de départ</label>
                                 <div class="cc-risque-pays-champ">
-                                    <input id="risque-trajet-depart" type="text" maxlength="80" autocomplete="off" placeholder="Ex. France">
+                                    <input id="risque-trajet-depart" type="text" maxlength="80" autocomplete="off" placeholder="Ex. France" required aria-required="true">
                                 </div>
                             </div>
-                            <div class="cc-field">
+                            <span class="cc-risque-fleche" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15"></path><path d="M13 6l6 6-6 6"></path></svg>
+                            </span>
+                            <div class="cc-field cc-risque-trajet-champ">
                                 <label for="risque-trajet-arrivee">Pays d'arrivée</label>
                                 <div class="cc-risque-pays-champ">
-                                    <input id="risque-trajet-arrivee" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Sénégal">
+                                    <input id="risque-trajet-arrivee" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Sénégal" required aria-required="true">
                                 </div>
                             </div>
                         </div>
+                        <button type="button" class="cc-btn cc-btn-secondary cc-risque-jsaispas cc-risque-jsaispas--bas" id="risque-trajet-jsaispas" aria-pressed="false">Je ne sais pas</button>
                     </div>
                     <div class="cc-field">
                         <label for="risque-numero">Numéro de téléphone</label>
-                        <input id="risque-numero" type="tel" maxlength="40" autocomplete="off" placeholder="Ex. +221 77 000 00 00">
+                        <input id="risque-numero" type="tel" maxlength="40" autocomplete="off" placeholder="Ex. +221 77 000 00 00" required aria-required="true">
+                        <button type="button" class="cc-btn cc-btn-secondary cc-risque-jsaispas cc-risque-jsaispas--bas" id="risque-numero-jsaispas" aria-pressed="false">Je ne sais pas</button>
                     </div>
                     <div class="cc-field">
                         <label for="risque-mail">Adresse e-mail</label>
-                        <input id="risque-mail" type="email" maxlength="160" autocomplete="off" placeholder="Ex. nom@exemple.com">
+                        <input id="risque-mail" type="email" maxlength="160" autocomplete="off" placeholder="Ex. nom@exemple.com" required aria-required="true">
+                        <button type="button" class="cc-btn cc-btn-secondary cc-risque-jsaispas cc-risque-jsaispas--bas" id="risque-mail-jsaispas" aria-pressed="false">Je ne sais pas</button>
                     </div>
                 </section>
             </div>

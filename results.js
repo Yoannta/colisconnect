@@ -982,13 +982,61 @@
         if (card) card.focus({ preventScroll: true });
     }
 
+    // 18/12/2026 — Tous les champs obligatoires par defaut ; seul un « Je ne sais pas »
+    // explicite (bouton) dispense le champ correspondant (demande Yoyo).
+    const risqueSkip = { trajet: false, numero: false, mail: false };
+
+    function paysRisqueConnu(valeur) {
+        const cible = normalize(valeur).replace(/[^a-z0-9]/g, "");
+        if (!cible) return false;
+        return (CC.COUNTRY_OPTIONS || []).some((pays) => normalize(pays).replace(/[^a-z0-9]/g, "") === cible);
+    }
+
+    function basculerRisqueSkip(cle, actif) {
+        risqueSkip[cle] = !!actif;
+        if (cle === "trajet") {
+            ["risque-trajet-depart", "risque-trajet-arrivee"].forEach((id) => {
+                const el = $(id);
+                if (!el) return;
+                el.disabled = !!actif;
+                el.required = !actif;
+                el.classList.remove("is-invalid");
+                if (actif) el.value = "";
+            });
+            const b = $("risque-trajet-jsaispas");
+            if (b) {
+                b.classList.toggle("active", !!actif);
+                b.setAttribute("aria-pressed", actif ? "true" : "false");
+            }
+            return;
+        }
+        const input = $(cle === "numero" ? "risque-numero" : "risque-mail");
+        const bouton = $(cle === "numero" ? "risque-numero-jsaispas" : "risque-mail-jsaispas");
+        if (input) {
+            input.disabled = !!actif;
+            input.required = !actif;
+            input.classList.remove("is-invalid");
+            if (actif) input.value = "";
+        }
+        if (bouton) {
+            bouton.classList.toggle("active", !!actif);
+            bouton.setAttribute("aria-pressed", actif ? "true" : "false");
+        }
+    }
+
     // Nationalite <-> Trajet de disparition : le bouton « Je ne sais pas » remplace
-    // le champ pays par deux champs pays (depart + arrivee), tous facultatifs.
+    // le champ pays par deux champs pays (depart -> arrivee) sur une meme ligne.
     function modeRisquePays(mode) {
         const nat = $("risque-nationalite-bloc");
         const trajet = $("risque-trajet-bloc");
         if (nat) nat.hidden = mode === "trajet";
         if (trajet) trajet.hidden = mode !== "trajet";
+        const natInput = $("risque-nationalite");
+        if (natInput) {
+            natInput.required = mode !== "trajet";
+            natInput.classList.remove("is-invalid");
+        }
+        if (mode !== "trajet") basculerRisqueSkip("trajet", false);
     }
 
     function reinitialiserRisqueForm() {
@@ -997,24 +1045,42 @@
             const el = $(id);
             if (el) {
                 el.value = "";
+                el.disabled = false;
+                el.required = true;
                 el.classList.remove("is-invalid");
             }
         });
+        basculerRisqueSkip("numero", false);
+        basculerRisqueSkip("mail", false);
+        basculerRisqueSkip("trajet", false);
         modeRisquePays("nationalite");
     }
 
     function validerRisqueForm() {
-        // Nom et cause = obligatoires ; numero, mail, nationalite/trajet restent
-        // facultatifs (sans mention « facultatif » visible : demande Yoyo).
-        let premierVide = null;
-        [$("risque-nom"), $("risque-cause")].forEach((el) => {
+        // Nom et cause = toujours obligatoires. Nationalite (ou trajet), numero et
+        // email = obligatoires sauf si l'utilisateur a clique « Je ne sais pas ».
+        const aVerifier = [
+            [$("risque-nom"), (v) => !!v.trim()],
+            [$("risque-cause"), (v) => !!v.trim()]
+        ];
+        const natVisible = !$("risque-nationalite-bloc")?.hidden;
+        if (natVisible) {
+            aVerifier.push([$("risque-nationalite"), (v) => paysRisqueConnu(v)]);
+        } else if (!risqueSkip.trajet) {
+            aVerifier.push([$("risque-trajet-depart"), (v) => paysRisqueConnu(v)]);
+            aVerifier.push([$("risque-trajet-arrivee"), (v) => paysRisqueConnu(v)]);
+        }
+        if (!risqueSkip.numero) aVerifier.push([$("risque-numero"), (v) => !!v.trim()]);
+        if (!risqueSkip.mail) aVerifier.push([$("risque-mail"), (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())]);
+        let premier = null;
+        aVerifier.forEach(([el, test]) => {
             if (!el) return;
-            const vide = !String(el.value || "").trim();
-            el.classList.toggle("is-invalid", vide);
-            if (vide && !premierVide) premierVide = el;
+            const ok = test(String(el.value || ""));
+            el.classList.toggle("is-invalid", !ok);
+            if (!ok && !premier) premier = el;
         });
-        if (premierVide) {
-            premierVide.focus();
+        if (premier) {
+            premier.focus();
             return false;
         }
         return true;
@@ -1053,17 +1119,26 @@
         els.risqueCompris?.addEventListener("click", fermerRisqueModal);
         $("risque-jsaispas")?.addEventListener("click", () => {
             const nat = $("risque-nationalite");
-            if (nat) nat.value = "";
+            if (nat) {
+                nat.value = "";
+                nat.classList.remove("is-invalid");
+            }
             modeRisquePays("trajet");
             $("risque-trajet-depart")?.focus();
         });
+        // Boutons « Je ne sais pas » : rendent leur champ facultatif (bascule).
+        $("risque-trajet-jsaispas")?.addEventListener("click", () => basculerRisqueSkip("trajet", !risqueSkip.trajet));
+        $("risque-numero-jsaispas")?.addEventListener("click", () => basculerRisqueSkip("numero", !risqueSkip.numero));
+        $("risque-mail-jsaispas")?.addEventListener("click", () => basculerRisqueSkip("mail", !risqueSkip.mail));
         els.risqueEnvoyer?.addEventListener("click", () => {
-            // Etape 1 : nom + cause obligatoires. L'envoi (base/carte/admin en attente)
-            // sera branche a l'etape suivante.
+            // Validation : tous les champs obligatoires sauf « Je ne sais pas » clique.
+            // L'envoi (base/carte/admin en attente) sera branche a l'etape suivante.
             validerRisqueForm();
         });
-        ["risque-nom", "risque-cause"].forEach((id) => {
-            $(id)?.addEventListener("input", () => $(id)?.classList.remove("is-invalid"));
+        ["risque-nom", "risque-cause", "risque-nationalite", "risque-trajet-depart",
+         "risque-trajet-arrivee", "risque-numero", "risque-mail"].forEach((id) => {
+            const el = $(id);
+            if (el) el.addEventListener("input", () => el.classList.remove("is-invalid"));
         });
         document.addEventListener("keydown", (event) => {
             if (event.key !== "Escape") return;
