@@ -17,19 +17,18 @@ const CORS = {
 const DELAI = 4;
 
 function accusation(nomSignaleur: string, motif: string, reference: string) {
-  // Repli (modele indisponible) : on ne colle JAMAIS le motif dans « vous accuse d'avoir
-  // fait : ... » — on le cite entre guillemets, ce qui reste correct meme mal ecrit.
+  // Repli (modele indisponible) : ton neutre, sans fichage ni innocence a prouver.
   return [
-    `Le client ${nomSignaleur} a signale un litige a votre sujet.`,
+    `Le client ${nomSignaleur} a signalé un litige à votre sujet.`,
     "",
-    `Motif indique par le client : « ${motif} »`,
+    `Motif indiqué par le client : « ${motif} »`,
     "",
-    `Veuillez nous faire part de votre version des faits dans un delai maximal de ${DELAI} jours.`,
-    "Sans reponse de votre part, votre compte sera suspendu et vous serez fiche comme",
-    "personne a risque sur la plateforme, jusqu'a ce que vous prouviez votre innocence.",
+    `Veuillez nous faire part de votre version des faits dans un délai maximal de ${DELAI} jours.`,
+    "Sans réponse de votre part, votre compte sera suspendu et un signalement de litige",
+    "sera examiné par l'équipe ColisConnect.",
     "",
-    `Reference du litige : ${reference}`,
-    "L'equipe ColisConnect",
+    `Référence du litige : ${reference}`,
+    "L'équipe ColisConnect",
   ].join("\n");
 }
 
@@ -67,17 +66,20 @@ async function filDe(admin: any, userId: string, litigeId?: number): Promise<num
 // au lieu de le coller dans une phrase : c'est moins fluide, jamais fautif.
 const CONSIGNE = [
   "Tu es l'équipe ColisConnect (plateforme d'envoi de colis). Tu rédiges le message",
-  "officiel adressé à une personne accusée dans un litige.",
-  "Règles: vouvoiement, ton calme et professionnel, une seule voix.",
-  "Commence exactement par « Le client <NOM> vous accuse ... » en reformulant le motif",
+  "officiel adressé à une personne concernée par un signalement de litige.",
+  "Règles : vouvoiement, ton calme et professionnel, une seule voix, français correct avec accents et ponctuation.",
+  "Commence exactement par « Le client <NOM> a signalé un litige à votre sujet. » puis reformule le motif",
   "en deux phrases maximum, correctes et neutres. N'ajoute AUCUN fait ni détail que le",
-  "client n'a pas écrit. Ne recopie pas ses fautes; ne l'insulte pas. Si le motif est",
+  "client n'a pas écrit. Ne recopie pas ses fautes ; ne l'insulte pas. Si le motif est",
   "vague, reste général.",
+  "Ne qualifie jamais les faits : pas de vol, escroquerie, arnaque, fraude, menteur, coupable, délit, infraction.",
+  "Si le client emploie un terme accusatoire, décris uniquement le fait concret sans le qualifier.",
   "Puis demande sa version des faits sous 4 jours maximum.",
-  "Puis indique que sans réponse le compte sera suspendu et la personne fichée comme",
-  "personne à risque sur la plateforme, jusqu'à ce qu'elle prouve son innocence.",
+  "Puis indique que sans réponse de sa part, son compte sera suspendu et qu'un signalement de litige",
+  "sera examiné par l'équipe ColisConnect.",
+  "Ne parle pas de fichier, de fichage, de personne à risque, ni d'innocence à prouver.",
   "Termine par « Référence du litige : <REF> » puis « L'équipe ColisConnect ».",
-  "110 mots maximum, pas de titre, pas de liste, pas d'émoji.",
+  "110 mots maximum, pas de titre, pas de liste, pas d'emoji.",
   "Réponds uniquement par le texte du message.",
 ].join(" ");
 
@@ -97,8 +99,8 @@ async function rediger(admin: any, nomSignaleur: string, motif: string, referenc
           { role: "system", content: conf.consigne || CONSIGNE },
           { role: "user", content:
               `NOM du client qui signale : ${nomSignaleur}\n` +
-              `MOTIF écrit par le client (fautes comprises) : ${motif}\n` +
-              `REFERENCE : ${reference}` },
+              `MOTIF brut écrit par le client (fautes comprises) : ${motif}\n` +
+              `RÉFÉRENCE : ${reference}` },
         ],
       }),
     });

@@ -48,7 +48,7 @@
     <script defer src="offer-card.js?v=20261208b"></script>
     <script defer src="results-card.js?v=20261208a"></script>
     <script defer src="demand-modal.js?v=20261216a"></script>
-    <script defer src="results.js?v=20261219h"></script>
+    <script defer src="results.js?v=20261219i"></script>
 </head>
 
 <body class="results-page">
@@ -209,15 +209,15 @@
             </form>
         </section>
 
-        <!-- 19/12/2026 — filtre public de la section Personnes à risque : même
-             style que la recherche (barre PC en haut, feuille mobile via entonnoir). -->
-        <section id="risque-filter-panel" class="cc-search-panel cc-risque-filter-panel" aria-label="Filtrer les personnes à risque" hidden>
+        <!-- 19/12/2026 — filtre public des signalements : même style que la recherche
+             (barre PC en haut, feuille mobile via entonnoir). -->
+        <section id="risque-filter-panel" class="cc-search-panel cc-risque-filter-panel" aria-label="Filtrer les signalements" hidden>
             <form id="risque-filter-form" class="cc-search-form" novalidate>
                 <div class="cc-search-fields cc-risque-filter-fields">
                     <div class="cc-field">
-                        <label for="risque-filter-nom">Nom</label>
+                        <label for="risque-filter-nom">Prénom</label>
                         <div class="cc-field-control">
-                            <input id="risque-filter-nom" type="text" autocomplete="off" placeholder="Nom de la personne">
+                            <input id="risque-filter-nom" type="text" autocomplete="off" placeholder="Prénom de la personne">
                         </div>
                     </div>
                     <div class="cc-field">
@@ -270,16 +270,16 @@
 
     <div id="mobile-bottom-nav-root"></div>
 
-    <!-- 18/12/2026 — volet utilisateur « Personnes a risque » : bouton d'ajout
+    <!-- 18/12/2026 — volet utilisateur « Signalements » : bouton d'ajout
          en bas a droite de l'ecran, visible uniquement dans la section. -->
     <button type="button" id="risque-add-btn" class="cc-risque-add" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
-        <span>Ajouter une personne à risque</span>
+        <span>Signaler un litige</span>
     </button>
 
-    <!-- 19/12/2026 — entonnoir de filtre de la section Personnes à risque (mobile),
-         placé juste au-dessus de « Ajouter une personne à risque ». -->
-    <button type="button" id="risque-filter-trigger" class="cc-floating-filter cc-risque-filter-btn" aria-haspopup="dialog" aria-controls="risque-filter-sheet" aria-label="Filtrer les personnes à risque" hidden>
+    <!-- 19/12/2026 — entonnoir de filtre des signalements (mobile),
+         placé juste au-dessus de « Signaler un litige ». -->
+    <button type="button" id="risque-filter-trigger" class="cc-floating-filter cc-risque-filter-btn" aria-haspopup="dialog" aria-controls="risque-filter-sheet" aria-label="Filtrer les signalements" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
     </button>
 
@@ -359,19 +359,19 @@
         </footer>
     </aside>
 
-    <!-- 19/12/2026 — feuille de filtre Personnes à risque (mobile). -->
+    <!-- 19/12/2026 — feuille de filtre des signalements (mobile). -->
     <div id="risque-filter-overlay" class="cc-overlay" hidden></div>
     <aside id="risque-filter-sheet" class="cc-sheet cc-risque-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="rf-title" tabindex="-1" hidden>
         <div class="cc-sheet-handle" aria-hidden="true"></div>
         <header class="cc-sheet-head">
-            <h2 id="rf-title">Filtrer les personnes à risque</h2>
+            <h2 id="rf-title">Filtrer les signalements</h2>
             <button type="button" id="rf-close" class="cc-icon-btn" aria-label="Fermer">&times;</button>
         </header>
         <div class="cc-sheet-body" id="rf-body">
             <section class="cc-sheet-section" aria-label="Recherche">
                 <div class="cc-field">
-                    <label for="risque-mf-nom">Nom</label>
-                    <input id="risque-mf-nom" type="text" autocomplete="off" placeholder="Nom de la personne">
+                    <label for="risque-mf-nom">Prénom</label>
+                    <input id="risque-mf-nom" type="text" autocomplete="off" placeholder="Prénom de la personne">
                 </div>
                 <div class="cc-field">
                     <label for="risque-mf-tel">Numéro de téléphone</label>
@@ -500,21 +500,21 @@
         </div>
     </div>
 
-    <!-- 18/12/2026 — MODALE « AJOUTER UNE PERSONNE A RISQUE » (volet utilisateur).
+    <!-- 18/12/2026 — MODALE « SIGNALER UN LITIGE » (volet utilisateur).
          Etape 1 : la personne est-elle sur la plateforme ? (2 portes)
          Etape 2a (sur la plateforme) : renvoi vers le profil + litige (Retour / Compris)
-         Etape 2b (hors plateforme) : formulaire nom, numero, mail, nationalite, cause.
+         Etape 2b (hors plateforme) : formulaire prenom, numero, mail, nationalite, faits.
          Le traitement de l'envoi (carte + base + admin en attente) vient a l'etape suivante. -->
     <div id="risque-modal" class="cc-modal" hidden>
         <div class="cc-modal-overlay" data-risque-close></div>
         <div class="cc-modal-card cc-risque-modal-card" role="dialog" aria-modal="true" aria-labelledby="risque-modal-title" tabindex="-1">
             <header class="cc-modal-head">
-                <h2 id="risque-modal-title">Ajouter une personne à risque</h2>
+                <h2 id="risque-modal-title">Signaler un litige</h2>
                 <button type="button" class="cc-icon-btn" id="risque-modal-close" aria-label="Fermer">&times;</button>
             </header>
             <div class="cc-modal-body">
                 <section class="cc-risque-step" data-risque-step="choix">
-                    <p class="cc-risque-avertissement"><strong>Vous allez ajouter une personne à risque.</strong> Si cette personne arrive à prouver son innocence, vous allez subir une pénalité qui peut aller jusqu'à votre bannissement de la plateforme.</p>
+                    <p class="cc-risque-avertissement"><strong>Vous allez enregistrer un signalement.</strong> Il sera vérifié par l'équipe avant toute publication éventuelle. Un signalement mensonger peut entraîner une sanction, jusqu'au bannissement de la plateforme.</p>
                     <p class="cc-risque-question">La personne est :</p>
                     <div class="cc-risque-choix">
                         <button type="button" class="cc-btn cc-btn-secondary" data-risque-choix="plateforme">Sur la plateforme</button>
@@ -526,12 +526,12 @@
                 </section>
                 <section class="cc-risque-step" data-risque-step="hors" hidden>
                     <div class="cc-field">
-                        <label for="risque-nom">Nom de la personne</label>
-                        <input id="risque-nom" type="text" maxlength="120" autocomplete="off" placeholder="Ex. Nom Prénom" required aria-required="true">
+                        <label for="risque-nom">Prénom de la personne</label>
+                        <input id="risque-nom" type="text" maxlength="60" autocomplete="off" placeholder="Ex. Maria (uniquement le prénom)" required aria-required="true">
                     </div>
                     <div class="cc-field">
-                        <label for="risque-cause">Cause de la dangerosité</label>
-                        <textarea id="risque-cause" rows="3" maxlength="1000" placeholder="Ex. Il a volé mon colis et a disparu" required aria-required="true"></textarea>
+                        <label for="risque-cause">Description des faits</label>
+                        <textarea id="risque-cause" rows="3" maxlength="1000" placeholder="Ex. Colis remis le 12/12, aucun remboursement malgré plusieurs relances. Décrivez des faits vérifiables, sans insulte ni accusation de délit." required aria-required="true"></textarea>
                     </div>
                     <!-- 18/12/2026 — TOUS les champs sont obligatoires par defaut : chaque champ
                          que l'utilisateur peut ignorer porte un bouton « Je ne sais pas » qui le
@@ -546,7 +546,7 @@
                         </div>
                     </div>
                     <div class="cc-field" id="risque-trajet-bloc" hidden>
-                        <p class="cc-risque-sous-titre">Trajet de disparition</p>
+                        <p class="cc-risque-sous-titre">Trajet concerné</p>
                         <div class="cc-risque-trajet-ligne">
                             <div class="cc-field cc-risque-trajet-champ">
                                 <label for="risque-trajet-depart">Pays de départ</label>
@@ -585,7 +585,7 @@
                 <!-- 19/12/2026 — confirmation apres l'envoi en base (idee Yoyo :
                      « nous essaierons de contacter cette personne... »). -->
                 <section class="cc-risque-step" data-risque-step="envoye" hidden>
-                    <p class="cc-risque-texte" id="risque-envoye-texte">Merci. Nous essaierons de contacter cette personne pour en savoir plus avant tout ajout à la liste.</p>
+                    <p class="cc-risque-texte" id="risque-envoye-texte">Merci. Votre signalement a été enregistré et sera vérifié par l'équipe avant toute publication éventuelle.</p>
                 </section>
             </div>
             <footer class="cc-modal-foot" id="risque-modal-foot" hidden>

@@ -174,19 +174,19 @@
                     + echappe(m.action_cible) + '" data-litige="' + echappe(m.action_ref || "") + '">'
                     + 'Porter plainte en retour</button>';
             }
-            // 19/12/2026 — message lie a UNE publication de personne a risque :
-            // action_ref = id de LA publication (plusieurs publications possibles).
+            // 19/12/2026 — message lie a UN signalement de litige :
+            // action_ref = id du signalement (plusieurs signalements possibles).
             if (m.action === "risque" && m.action_ref) {
                 bouton = '<div class="chat-bubble-actions">'
                     + '<button type="button" class="chat-bubble-action" data-modifier-risque="'
-                    + echappe(m.action_ref) + '">Modifier ma publication de risque</button>'
+                    + echappe(m.action_ref) + '">Modifier mon signalement</button>'
                     + '<button type="button" class="chat-bubble-action" data-retirer-risque="'
-                    + echappe(m.action_ref) + '">Retirer ma publication de risque</button>'
+                    + echappe(m.action_ref) + '">Retirer mon signalement</button>'
                     + '</div>';
             }
             if (m.action === "risque_republier" && m.action_ref) {
                 bouton = '<button type="button" class="chat-bubble-action" data-republier-risque="'
-                    + echappe(m.action_ref) + '">Republier ma publication de risque</button>';
+                    + echappe(m.action_ref) + '">Republier mon signalement</button>';
             }
             return '<div class="chat-msg-row ' + (moi ? "chat-msg-right" : "chat-msg-left") + '">'
                 + '<div class="' + (moi ? "chat-bubble-user" : "chat-bubble-traveler") + '">'
@@ -491,12 +491,12 @@
                 + '<div id="cc-risque-retrait-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cc-risque-retrait-titre">'
                 + '  <div class="modal-card cc-litige-card">'
                 + '    <button type="button" class="close-modal" id="cc-risque-retrait-fermer" aria-label="Fermer">x</button>'
-                + '    <h2 id="cc-risque-retrait-titre">Retirer ma publication de risque</h2>'
-                + '    <p class="cc-litige-intro">Expliquez-nous pourquoi vous retirez cette publication.</p>'
+                + '    <h2 id="cc-risque-retrait-titre">Retirer mon signalement</h2>'
+                + '    <p class="cc-litige-intro">Expliquez-nous pourquoi vous retirez ce signalement.</p>'
                 + '    <label for="cc-risque-retrait-raison">Raison du retrait</label>'
                 + '    <textarea id="cc-risque-retrait-raison" rows="4" maxlength="1000"></textarea>'
                 + '    <p id="cc-risque-retrait-erreur" class="cc-litige-erreur"></p>'
-                + '    <button type="button" class="btn primary" id="cc-risque-retrait-valider">Retirer ma publication</button>'
+                + '    <button type="button" class="btn primary" id="cc-risque-retrait-valider">Retirer mon signalement</button>'
                 + '  </div>'
                 + '</div>';
             document.body.appendChild(d.firstChild);
@@ -519,7 +519,7 @@
         if (t) t.value = "";
         erreurRetraitRisque("");
         var v = modalEl("cc-risque-retrait-valider");
-        if (v) { v.disabled = false; v.textContent = "Retirer ma publication"; }
+        if (v) { v.disabled = false; v.textContent = "Retirer mon signalement"; }
         var m = modalEl("cc-risque-retrait-modal");
         if (m) m.classList.remove("hidden");
         if (t) t.focus();
@@ -558,7 +558,7 @@
         }).catch(function (e) {
             console.error("[support] retrait risque impossible :", e);
             erreurRetraitRisque((e && e.message) || "Retrait impossible. Réessayez.");
-            if (bouton) { bouton.disabled = false; bouton.textContent = "Retirer ma publication"; }
+            if (bouton) { bouton.disabled = false; bouton.textContent = "Retirer mon signalement"; }
         });
     }
 
@@ -570,7 +570,7 @@
             chargerApercu();
         }).catch(function (e) {
             console.error("[support] republication risque impossible :", e);
-            if (bouton) { bouton.disabled = false; bouton.textContent = "Republier ma publication de risque"; }
+            if (bouton) { bouton.disabled = false; bouton.textContent = "Republier mon signalement"; }
             alert("Republication impossible : " + ((e && e.message) || "réessayez."));
         });
     }

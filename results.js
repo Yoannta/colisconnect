@@ -314,19 +314,19 @@
             refresh: "Actualisation des demandes…",
             empty: "demande"
         },
-        // 18/12/2026 — section publique « Personnes a risque » (meme page, meme
-        // mecanisme de section que Simple / Cargo / Demande).
+        // 19/12/2026 — section publique « Signalements de litiges non résolus »
+        // (meme page, meme mecanisme de section que Simple / Cargo / Demande).
         risque: {
-            title: "Personnes à risque",
-            subtitle: "Comptes suspendus après un litige sans réponse.",
+            title: "Signalements de litiges non résolus",
+            subtitle: "Signalements communautaires vérifiés par l'équipe. Ils ne constituent pas une condamnation.",
             loading: "Chargement…",
             refresh: "",
-            empty: "personne"
+            empty: "signalement"
         }
     };
 
     function counterLabel(count) {
-        if (state.section === "risque") return `${count} personne${count > 1 ? "s" : ""} à risque`;
+        if (state.section === "risque") return `${count} signalement${count > 1 ? "s" : ""}`;
         if (state.section === "demand") return `${count} demande${count > 1 ? "s" : ""}`;
         if (state.section === "cargo") return `${count} cargo${count > 1 ? "s" : ""} disponible${count > 1 ? "s" : ""}`;
         return `${count} voyageur${count > 1 ? "s" : ""} disponible${count > 1 ? "s" : ""}`;
@@ -661,9 +661,9 @@
     // de la liste : un compte qui n'a que ses propres publications, une liste vide
     // ou un filtre sans resultat le voyait disparaitre.
     function risqueTriggerHtml() {
-        return `<button type="button" class="cc-risque-trigger" data-open-risque aria-label="Voir les personnes à risque">
+        return `<button type="button" class="cc-risque-trigger" data-open-risque aria-label="Voir les signalements de litiges">
                 <svg class="cc-risque-ico" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l13 24H3z"></path><path d="M16 11v7M16 23v.5"></path></svg>
-                <span>Personnes à risque</span>
+                <span>Signalements de litiges</span>
               </button>`;
     }
 
@@ -988,6 +988,9 @@
     function masquerTelephoneRisque(valeur) {
         const s = valeurConnue(valeur);
         if (!s) return "inconnu";
+        // 19/12/2026 — le serveur renvoie deja le numero masque (etoiles) :
+        // on l'affiche tel quel, sans re-masquer les chiffres visibles.
+        if (s.includes("*")) return s;
         const { ind, num } = separerIndicatifRisque(s);
         const chiffres = num.replace(/\D/g, "");
         const prefixe = ind ? `${ind} ` : "";
@@ -1045,7 +1048,7 @@
         const lieu = lieuRisque(personne || {});
         const tel = masquerTelephoneRisque(personne && personne.telephone);
         const raison = valeurConnue(personne && (personne.raison || personne.cause))
-            || "Aucune raison renseignée.";
+            || "Un signalement concernant un litige non résolu a été enregistré.";
         const nbLikes = Number(personne && personne.nb_likes) || 0;
         const nbCom = Number(personne && personne.nb_commentaires) || 0;
         const aime = estVrai(personne && personne.aime);
@@ -1074,7 +1077,7 @@
     <div class="cc-risque-why">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
       <div class="cc-risque-why-txt">
-        <span class="cc-risque-label">Raison</span>
+        <span class="cc-risque-label">Faits signalés</span>
         <p class="cc-risque-raison">${esc(raison)}</p>
       </div>
     </div>
@@ -1216,8 +1219,16 @@
         const bouton = form.querySelector(".cc-risque-send");
         if (bouton) bouton.disabled = true;
         try {
-            const { error } = await sb.rpc("cc_risque_commenter", { p_risque: id, p_texte: texte });
-            if (error) throw error;
+            // 19/12/2026 — le commentaire passe par la reecriture LIA avant
+            // enregistrement (Edge Function risque-commentaire). La RPC directe
+            // est revoquee : impossible de publier un texte brut.
+            const res = await sb.functions.invoke("risque-commentaire", {
+                body: { risque_id: id, texte }
+            });
+            if (res?.error) throw res.error;
+            if (!res?.data?.success) {
+                throw new Error((res?.data?.erreur) || "Commentaire impossible. Réessayez.");
+            }
             if (input) input.value = "";
             await chargerCommentairesRisque(id);
         } catch (error) {
@@ -1238,11 +1249,17 @@
         const brut = valeurConnue(telephone);
         if (!brut) return [];
         const { ind, num } = separerIndicatifRisque(brut);
-        const chiffres = String(num || "").replace(/\D/g, "");
+        // 19/12/2026 — si le telephone vient deja masque du serveur (+221 770*****1),
+        // on garde ses etoiles telles quelles ; sinon (ancien format brut) on
+        // reconstruit le motif a partir des chiffres.
+        const dejaMasque = brut.includes("*");
+        const chiffres = String(num || "").replace(dejaMasque ? /[^0-9*]/g : /\D/g, "");
         if (!chiffres) return [];
-        const motifLocal = chiffres.length <= 4
+        const motifLocal = dejaMasque
             ? chiffres
-            : `${chiffres.slice(0, 3)}${"*".repeat(chiffres.length - 4)}${chiffres.slice(-1)}`;
+            : (chiffres.length <= 4
+                ? chiffres
+                : `${chiffres.slice(0, 3)}${"*".repeat(chiffres.length - 4)}${chiffres.slice(-1)}`);
         const motifs = [motifLocal];
         const indChiffres = String(ind || "").replace(/\D/g, "");
         if (indChiffres) motifs.push(indChiffres + motifLocal);
@@ -1262,7 +1279,8 @@
     function personneRisqueCorrespondFiltre(personne, filtres) {
         const f = filtres || {};
         const nom = normalize(f.nom);
-        if (nom && !normalize(personne && personne.nom).includes(nom)) return false;
+        const nomPublic = (personne && (personne.prenom || personne.nom)) || "";
+        if (nom && !normalize(nomPublic).includes(nom)) return false;
         const pays = normalize(f.pays);
         if (pays) {
             const zone = normalize([
@@ -1295,21 +1313,21 @@
         els.loadMoreStatus.hidden = true;
         if (state.risquesError) {
             els.list.innerHTML = `<div class="cc-empty" role="status">
-                <h2>Impossible de charger les personnes à risque.</h2>
+                <h2>Impossible de charger les signalements.</h2>
                 <p>Reessayez dans un instant.</p>
             </div>`;
         } else if (!liste.length) {
             els.list.innerHTML = `<div class="cc-empty" role="status">
-                <h2>Aucune personne à risque publiée pour le moment.</h2>
+                <h2>Aucun signalement publié pour le moment.</h2>
                 <p>Les signalements confirmés par l'équipe apparaîtront ici.</p>
             </div>`;
         } else if (!filtres.length) {
             els.list.innerHTML = `<div class="cc-empty" role="status">
-                <h2>Aucune personne à risque ne correspond à votre recherche.</h2>
-                <p>Essayez un autre nom, un autre numéro ou un autre pays.</p>
+                <h2>Aucun signalement ne correspond à votre recherche.</h2>
+                <p>Essayez un autre prénom, un autre numéro ou un autre pays.</p>
             </div>`;
         } else {
-            els.list.innerHTML = `<section class="cc-group" aria-label="Personnes à risque">
+            els.list.innerHTML = `<section class="cc-group" aria-label="Signalements de litiges">
                 <div class="${OFFER_GRID_CLASS}">${filtres.map(renderRisqueCard).join("")}</div>
             </section>`;
         }
@@ -1593,11 +1611,15 @@
             return;
         }
         const natVisible = !$("risque-nationalite-bloc")?.hidden;
+        const prenomSaisi = $("risque-nom")?.value.trim() || "";
         const payload = {
             source: "client",
             statut: "en_attente",
             cree_par: user.id,
-            nom: $("risque-nom")?.value.trim() || "",
+            // 19/12/2026 — seul le prenom est demande et publie ; le nom complet
+            // n'est plus collecte pour les signalements hors plateforme.
+            nom: prenomSaisi,
+            prenom: prenomSaisi,
             nationalite: natVisible ? ($("risque-nationalite")?.value.trim() || null) : null,
             pays_depart: (!natVisible && !risqueSkip.trajet) ? ($("risque-trajet-depart")?.value.trim() || null) : null,
             pays_arrivee: (!natVisible && !risqueSkip.trajet) ? ($("risque-trajet-arrivee")?.value.trim() || null) : null,
@@ -1622,7 +1644,7 @@
             if (estModif) {
                 const { error } = await sb.rpc("cc_risque_modifier", {
                     p_id: Number(risqueEditionId),
-                    p_nom: payload.nom,
+                    p_nom: payload.prenom,
                     p_cause: payload.cause,
                     p_nationalite: payload.nationalite,
                     p_pays_depart: payload.pays_depart,
@@ -1651,9 +1673,9 @@
         if (!els.risqueModal) return;
         risqueEditionId = null;
         const titre = $("risque-modal-title");
-        if (titre) titre.textContent = "Ajouter une personne à risque";
+        if (titre) titre.textContent = "Signaler un litige";
         const envTexte = $("risque-envoye-texte");
-        if (envTexte) envTexte.textContent = "Merci. Nous essaierons de contacter cette personne pour en savoir plus avant tout ajout à la liste.";
+        if (envTexte) envTexte.textContent = "Merci. Votre signalement a été enregistré et sera vérifié par l'équipe avant toute publication éventuelle.";
         reinitialiserRisqueForm();
         etapeRisque("choix");
         els.risqueModal.hidden = false;
@@ -1671,13 +1693,13 @@
         const sb = window.ccSupabase;
         const numId = Number(id);
         if (!sb || !Number.isFinite(numId) || numId <= 0) {
-            showToast("Publication de risque introuvable.", "error");
+            showToast("Signalement introuvable.", "error");
             return;
         }
         risqueEditionId = numId;
         reinitialiserRisqueForm();
         const titre = $("risque-modal-title");
-        if (titre) titre.textContent = "Modifier ma publication de risque";
+        if (titre) titre.textContent = "Modifier mon signalement";
         const envTexte = $("risque-envoye-texte");
         if (envTexte) envTexte.textContent = "Vos modifications ont été enregistrées.";
         if (els.risqueEnvoyer) els.risqueEnvoyer.textContent = "Enregistrer les modifications";
@@ -1688,7 +1710,7 @@
             if (r.error) throw r.error;
             const d = r.data;
             if (!d || typeof d !== "object") throw new Error("Publication introuvable");
-            if ($("risque-nom")) $("risque-nom").value = d.nom || "";
+            if ($("risque-nom")) $("risque-nom").value = d.prenom || d.nom || "";
             if ($("risque-cause")) $("risque-cause").value = d.cause || "";
             if (d.nationalite) {
                 modeRisquePays("nationalite");
@@ -1718,8 +1740,8 @@
                 basculerRisqueSkip("mail", true);
             }
         }).catch((error) => {
-            console.error("Lecture publication risque impossible :", error);
-            showToast(error?.message || "Publication introuvable.", "error");
+            console.error("Lecture signalement impossible :", error);
+            showToast(error?.message || "Signalement introuvable.", "error");
             fermerRisqueModal();
         });
     }

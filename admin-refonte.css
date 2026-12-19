@@ -793,3 +793,9 @@
     gap: 8px;
     margin-top: 16px;
 }
+
+/* 19/12/2026 — champ prenom public de la modale admin Ajouter un signalement. */
+.admin-ops #admin-risque-add-prenom {
+    width: 100%;
+    box-sizing: border-box;
+}

@@ -22,14 +22,14 @@
     <link rel="stylesheet" href="style.css?v=20261219c"> <!-- Supabase Core & Init -->
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="supabase-init.js?v=2"></script>
-    <link rel="stylesheet" href="admin-refonte.css?v=20261219b">
+    <link rel="stylesheet" href="admin-refonte.css?v=20261219c">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script defer src="responsive.js"></script>
     <script defer src="password-toggle.js"></script>
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="pinceau.js?v=20261015b"></script>
     <script defer src="devise.js?v=2"></script>
-    <script defer src="admin.js?v=20261219f"></script>
+    <script defer src="admin.js?v=20261219g"></script>
     <style>
         /* AI Assistant Quick styles */
         .ai-assistant-container {
@@ -273,7 +273,7 @@
                         <path d="M12 3l10 18H2L12 3z"></path>
                         <path d="M12 10v5M12 18v.5"></path>
                     </svg>
-                    Personnes à risque en attente
+                    Signalements en attente
                 </button>
                 <button class="side-link" data-section="security">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -495,32 +495,32 @@
 
                 <!-- Section Modération (Combiné Reservations + Flags) -->
                 <!-- Section Finances -->
-                <!-- 19/12/2026 — PERSONNES A RISQUE EN ATTENTE (remplace Finances).
+                <!-- 19/12/2026 — SIGNALEMENTS EN ATTENTE (remplace Finances).
                      Lignes issues du formulaire public (source client, statut en_attente).
-                     Confirmer le risque / Annuler le risque mettent a jour le statut en base. -->
+                     Confirmer le signalement / Annuler le signalement mettent a jour le statut en base. -->
                 <div id="section-risque-attente" class="content-section">
                     <section class="admin-card">
                         <div class="card-header">
-                            <h3>Personnes à risque en attente</h3>
+                            <h3>Signalements en attente</h3>
                             <div class="card-actions">
-                                <input id="admin-risque-search" type="search" placeholder="Rechercher nom, ID ou numéro..." aria-label="Rechercher une personne à risque" autocomplete="off">
+                                <input id="admin-risque-search" type="search" placeholder="Rechercher nom, ID ou numéro..." aria-label="Rechercher un signalement" autocomplete="off">
                                 <button id="admin-risque-refresh" class="btn secondary sm">Actualiser</button>
                             </div>
                         </div>
                         <p class="admin-hint" style="margin:0 0 12px;color:#9aa4b2;font-size:13px;">
                             Signalements du formulaire public, litiges sans réponse après 4 jours et actions admin.
-                            « Confirmer le risque » publie la personne ; « Annuler le risque » retire la demande de la liste.
+                            « Confirmer le signalement » publie le prénom ; « Annuler le signalement » retire la demande de la liste.
                         </p>
                         <div class="table-container">
                             <table class="admin-table">
                                 <thead>
                                     <tr>
                                         <th>ID client</th>
-                                        <th>Nom de la personne</th>
+                                        <th>Prénom public / nom interne</th>
                                         <th>Pays</th>
                                         <th>Numéro</th>
                                         <th>E-mail</th>
-                                        <th>Cause</th>
+                                        <th>Faits</th>
                                         <th>État</th>
                                         <th>Actions</th>
                                     </tr>
@@ -724,24 +724,26 @@
     <div id="risque-cause-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="risque-cause-titre">
         <div class="modal-card admin-risque-cause-card">
             <button type="button" class="close-modal" id="risque-cause-close" aria-label="Fermer">&times;</button>
-            <h3 id="risque-cause-titre">Cause de la dangerosité</h3>
+            <h3 id="risque-cause-titre">Description des faits</h3>
             <p id="risque-cause-nom" class="admin-risque-cause-nom"></p>
             <p id="risque-cause-texte" class="admin-risque-cause-texte"></p>
         </div>
     </div>
 
-    <!-- 19/12/2026 — action « Risque » depuis la section Utilisateurs : saisie de la cause. -->
+    <!-- 19/12/2026 — action « Risque » depuis la section Utilisateurs : saisie des faits. -->
     <div id="admin-risque-add-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="admin-risque-add-titre">
         <div class="modal-card admin-risque-add-card">
             <button type="button" class="close-modal" id="admin-risque-add-close" aria-label="Fermer">&times;</button>
-            <h3 id="admin-risque-add-titre">Ajouter une personne à risque</h3>
+            <h3 id="admin-risque-add-titre">Ajouter un signalement</h3>
             <p id="admin-risque-add-nom" class="admin-risque-cause-nom"></p>
-            <label for="admin-risque-add-cause" class="admin-risque-add-label">Cause du risque</label>
-            <textarea id="admin-risque-add-cause" maxlength="1000" rows="4" placeholder="Expliquez pourquoi cette personne est signalée..."></textarea>
-            <p id="admin-risque-add-erreur" class="admin-risque-add-erreur" hidden>La cause est obligatoire.</p>
+            <label for="admin-risque-add-prenom" class="admin-risque-add-label">Prénom public (visible sur la fiche)</label>
+            <input id="admin-risque-add-prenom" type="text" maxlength="60" autocomplete="off" placeholder="Ex. Maria (uniquement le prénom)">
+            <label for="admin-risque-add-cause" class="admin-risque-add-label">Faits à vérifier (interne, reformulés par LIA avant publication)</label>
+            <textarea id="admin-risque-add-cause" maxlength="1000" rows="4" placeholder="Décrivez uniquement des faits vérifiables, sans insulte ni qualification pénale."></textarea>
+            <p id="admin-risque-add-erreur" class="admin-risque-add-erreur" hidden>Les faits sont obligatoires.</p>
             <div class="admin-risque-add-actions">
                 <button type="button" class="btn ghost sm" id="admin-risque-add-cancel">Annuler</button>
-                <button type="button" class="btn primary sm" id="admin-risque-add-submit">Publier le risque</button>
+                <button type="button" class="btn primary sm" id="admin-risque-add-submit">Enregistrer le signalement</button>
             </div>
         </div>
     </div>

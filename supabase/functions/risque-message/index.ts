@@ -26,79 +26,82 @@ function reference(id: number) {
   return "RIS-" + String(id).padStart(5, "0");
 }
 
-function gabaritInitial(nom: string, cause: string, ref: string) {
+function gabaritInitial(prenom: string, cause: string, ref: string) {
   return [
-    `Vous avez indiqué que ${nom} — « ${cause} » — est une personne à risque.`,
+    `Vous avez enregistré un signalement de litige concernant ${prenom}.`,
+    `Faits indiqués : « ${cause} ».`,
     "",
-    "Nous prenons cela en compte et nous contacterons cette personne avant tout ajout à la liste.",
-    "Si cette personne prouve que ce que vous dites est faux, vous subirez des représailles",
-    "qui pourront aller jusqu'à votre bannissement de la plateforme.",
+    "Nous prenons ce signalement en compte. Il sera vérifié par l'équipe avant toute publication éventuelle.",
+    "Un signalement manifestement faux ou abusif peut entraîner une sanction prévue par les règles de la plateforme.",
     "",
-    `Référence de votre publication : ${ref}`,
+    `Référence de votre signalement : ${ref}`,
     "L'équipe ColisConnect",
   ].join("\n");
 }
 
-function gabaritRetrait(nom: string, cause: string, raison: string, ref: string) {
+function gabaritRetrait(prenom: string, cause: string, raison: string, ref: string) {
   return [
-    `Vous avez retiré votre publication de risque concernant ${nom} — « ${cause} ».`,
+    `Vous avez retiré votre signalement de litige concernant ${prenom} — « ${cause} ».`,
     "",
     `Raison du retrait : « ${raison} ».`,
-    "Cette publication est retirée de la liste en attente. Vous pouvez la republier ci-dessous.",
+    "Ce signalement est retiré des signalements en attente. Vous pouvez le republier ci-dessous.",
     "",
-    `Référence de votre publication : ${ref}`,
+    `Référence de votre signalement : ${ref}`,
     "L'équipe ColisConnect",
   ].join("\n");
 }
 
-function gabaritRepublier(nom: string, cause: string, ref: string) {
+function gabaritRepublier(prenom: string, cause: string, ref: string) {
   return [
-    `Vous avez republié votre publication de risque concernant ${nom} — « ${cause} ».`,
+    `Vous avez republié votre signalement de litige concernant ${prenom} — « ${cause} ».`,
     "",
-    "Elle est de nouveau en attente de validation par l'équipe ColisConnect.",
+    "Il est de nouveau en attente de vérification par l'équipe ColisConnect.",
     "",
-    `Référence de votre publication : ${ref}`,
+    `Référence de votre signalement : ${ref}`,
     "L'équipe ColisConnect",
   ].join("\n");
 }
 
 const CONSIGNE_INITIALE = [
   "Tu es l'équipe ColisConnect (plateforme d'envoi de colis). Tu rédiges le message",
-  "officiel adressé au client qui vient d'indiquer une personne à risque dans le formulaire.",
-  "Règles de forme : vouvoiement, ton calme et professionnel, une seule voix.",
-  "Commence exactement par « Vous avez indiqué que <NOM> ... » en reformulant la cause",
-  "en une ou deux phrases correctes et neutres. N'ajoute AUCUN fait ni détail que le",
-  "client n'a pas écrit. Ne recopie pas ses fautes ; ne l'insulte pas.",
-  "Puis indique que vous prenez cela en compte et que vous contacterons cette personne avant",
-  "tout ajout à la liste (écris « nous contacterons cette personne avant tout ajout à la liste »).",
-  "Puis préviens que si cette personne prouve que ce que le client dit est faux, le client",
-  "subira des représailles pouvant aller jusqu'au bannissement de la plateforme.",
-  "Termine par « Référence de votre publication : <REF> » puis « L'équipe ColisConnect ».",
-  "110 mots maximum, pas de titre, pas de liste, pas d'émoji.",
+  "officiel adressé au client qui vient d'enregistrer un signalement de litige dans le formulaire.",
+  "Règles de forme : vouvoiement, ton calme et professionnel, une seule voix, français correct avec accents et ponctuation.",
+  "Commence exactement par « Vous avez enregistré un signalement de litige concernant <PRÉNOM>. »",
+  "Puis indique « Faits indiqués : « ... » » en reformulant la cause en une ou deux phrases correctes et neutres.",
+  "N'ajoute AUCUN fait ni détail que le client n'a pas écrit. Ne recopie pas ses fautes ; ne l'insulte pas.",
+  "Ne qualifie jamais les faits : pas de vol, escroquerie, arnaque, fraude, menteur, coupable, délit, infraction.",
+  "Si le client emploie un terme accusatoire, décris uniquement le fait concret sans le qualifier.",
+  "Puis indique que vous prenez ce signalement en compte et qu'il sera vérifié par l'équipe avant toute publication éventuelle.",
+  "Puis préviens qu'un signalement manifestement faux ou abusif peut entraîner une sanction prévue par les règles de la plateforme.",
+  "Ne parle pas de liste, de représailles, de personne à risque, de fichage ni d'innocence à prouver.",
+  "Termine par « Référence de votre signalement : <REF> » puis « L'équipe ColisConnect ».",
+  "110 mots maximum, pas de titre, pas de liste, pas d'emoji.",
   "Réponds uniquement par le texte du message.",
 ].join(" ");
 
 const CONSIGNE_RETRAIT = [
   "Tu es l'équipe ColisConnect. Tu rédiges le message officiel adressé au client qui vient",
-  "de RETIRER sa publication de personne à risque.",
-  "Règles : vouvoiement, ton calme et professionnel.",
-  "Commence en indiquant qu'il a retiré sa publication de risque concernant <NOM>.",
-  "Rappelle brièvement la cause en la reformulant sans ajouter de fait, puis cite la",
-  "raison du retrait écrite par le client (reformulée, neutre, sans la recopier avec ses fautes).",
-  "Indique que la publication est retirée et qu'il peut la republier.",
-  "Termine par « Référence de votre publication : <REF> » puis « L'équipe ColisConnect ».",
-  "90 mots maximum, pas de titre, pas de liste, pas d'émoji.",
+  "de RETIRER son signalement de litige.",
+  "Règles : vouvoiement, ton calme et professionnel, français correct avec accents et ponctuation.",
+  "Commence en indiquant qu'il a retiré son signalement concernant <PRÉNOM>.",
+  "Rappelle brièvement les faits en les reformulant sans ajouter de fait et sans qualification pénale,",
+  "puis cite la raison du retrait écrite par le client (reformulée, neutre, sans la recopier avec ses fautes).",
+  "Indique que le signalement est retiré des signalements en attente et qu'il peut le republier.",
+  "Ne parle pas de publication de risque, de liste, de représailles ni de personne à risque.",
+  "Termine par « Référence de votre signalement : <REF> » puis « L'équipe ColisConnect ».",
+  "90 mots maximum, pas de titre, pas de liste, pas d'emoji.",
   "Réponds uniquement par le texte du message.",
 ].join(" ");
 
 const CONSIGNE_REPUBLIER = [
   "Tu es l'équipe ColisConnect. Tu rédiges le message officiel adressé au client qui vient",
-  "de REPUBLIER sa publication de personne à risque.",
-  "Règles : vouvoiement, ton calme et professionnel.",
-  "Indique qu'il a republié sa publication de risque concernant <NOM> (reformule brièvement",
-  "la cause sans ajouter de fait) et qu'elle est de nouveau en attente de validation par l'équipe.",
-  "Termine par « Référence de votre publication : <REF> » puis « L'équipe ColisConnect ».",
-  "70 mots maximum, pas de titre, pas de liste, pas d'émoji.",
+  "de REPUBLIER son signalement de litige.",
+  "Règles : vouvoiement, ton calme et professionnel, français correct avec accents et ponctuation.",
+  "Indique qu'il a republié son signalement concernant <PRÉNOM> (reformule brièvement",
+  "les faits sans ajouter de fait et sans qualification pénale) et qu'il est de nouveau en attente de vérification par l'équipe.",
+  "Ne parle pas de publication de risque, de liste, de représailles ni de personne à risque.",
+  "Termine par « Référence de votre signalement : <REF> » puis « L'équipe ColisConnect ».",
+  "70 mots maximum, pas de titre, pas de liste, pas d'emoji.",
   "Réponds uniquement par le texte du message.",
 ].join(" ");
 
@@ -136,7 +139,7 @@ async function filSupport(admin: any, userId: string): Promise<number> {
     .eq("user_id", userId).eq("source", "support").maybeSingle();
   if (ex) return ex.id;
   const { data: cree, error } = await admin.from("support_threads")
-    .insert({ user_id: userId, source: "support", sujet: "Signalement personne à risque" })
+    .insert({ user_id: userId, source: "support", sujet: "Signalement de litige" })
     .select("id").maybeSingle();
   if (error) throw error;
   return cree!.id;
@@ -168,19 +171,20 @@ Deno.serve(async (req) => {
     // ── 1) Message initial (trigger apres insertion client) ──
     if (!action) {
       const { data: r, error: er } = await admin.from("personnes_risque")
-        .select("id, source, statut, cree_par, nom, cause")
+        .select("id, source, statut, cree_par, nom, prenom, cause")
         .eq("id", risqueId).maybeSingle();
       if (er) throw er;
-      if (!r) return rep({ success: false, erreur: "publication introuvable" }, 404);
-      if (r.source !== "client" || !r.cree_par) return rep({ success: false, erreur: "publication client attendue" }, 422);
+      if (!r) return rep({ success: false, erreur: "signalement introuvable" }, 404);
+      if (r.source !== "client" || !r.cree_par) return rep({ success: false, erreur: "signalement client attendu" }, 422);
       const ref = reference(r.id);
       const { data: deja } = await admin.from("support_messages").select("id")
         .eq("action", "risque").eq("action_ref", String(risqueId)).maybeSingle();
       if (deja) return rep({ success: true, deja: true, risque_id: risqueId, reference: ref });
 
-      const repli = gabaritInitial(r.nom || "cette personne", r.cause || "", ref);
-      const entree = `NOM de la personne indiquée : ${r.nom || "cette personne"}\n` +
-                     `CAUSE écrite par le client (fautes comprises) : ${r.cause || ""}\nREFERENCE : ${ref}`;
+      const prenom = String((r as any).prenom || r.nom || "cette personne").trim() || "cette personne";
+      const repli = gabaritInitial(prenom, r.cause || "", ref);
+      const entree = `PRÉNOM public de la personne : ${prenom}\n` +
+                     `FAITS bruts écrits par le client (fautes comprises) : ${r.cause || ""}\nRÉFÉRENCE : ${ref}`;
       const redige = await rediger(admin, CONSIGNE_INITIALE, entree, repli, ref);
       const fil = await filSupport(admin, r.cree_par);
       const { error: em } = await admin.from("support_messages").insert({
@@ -200,12 +204,12 @@ Deno.serve(async (req) => {
     if (!user) return rep({ success: false, erreur: "connexion requise" }, 401);
 
     const { data: r, error: er } = await admin.from("personnes_risque")
-      .select("id, source, statut, supprime_par, cree_par, nom, cause, raison_retrait")
+      .select("id, source, statut, supprime_par, cree_par, nom, prenom, cause, raison_retrait")
       .eq("id", risqueId).maybeSingle();
     if (er) throw er;
-    if (!r) return rep({ success: false, erreur: "publication introuvable" }, 404);
+    if (!r) return rep({ success: false, erreur: "signalement introuvable" }, 404);
     if (r.source !== "client" || r.cree_par !== user.id) {
-      return rep({ success: false, erreur: "cette publication ne vous appartient pas" }, 403);
+      return rep({ success: false, erreur: "ce signalement ne vous appartient pas" }, 403);
     }
     const ref = reference(r.id);
     const fil = await filSupport(admin, r.cree_par);
@@ -221,7 +225,7 @@ Deno.serve(async (req) => {
       if (String(r.supprime_par || "").toLowerCase() === "admin") {
         await admin.from("support_messages").update({ action: null })
           .eq("action_ref", String(risqueId)).in("action", ["risque", "risque_republier"]);
-        const texte = `Cette publication de risque a déjà été retirée par l'équipe ColisConnect. Son état reste « supprimer par admin » et ne peut pas être changé.\n\nRéférence de votre publication : ${ref}\nL'équipe ColisConnect`;
+        const texte = `Ce signalement a déjà été retiré par l'équipe ColisConnect. Son état reste « supprimé par l'admin » et ne peut pas être changé.\n\nRéférence de votre signalement : ${ref}\nL'équipe ColisConnect`;
         const { error: em } = await admin.from("support_messages").insert({
           thread_id: fil, auteur: "equipe", texte, lu_equipe: true,
         });
@@ -231,7 +235,7 @@ Deno.serve(async (req) => {
                      statut: "annule", supprime_par: "admin", inchange: true });
       }
       if (!["en_attente", "confirme"].includes(String(r.statut))) {
-        return rep({ success: false, erreur: "Cette publication est déjà retirée." });
+        return rep({ success: false, erreur: "Ce signalement est déjà retiré." });
       }
       const { error: eu } = await admin.from("personnes_risque").update({
         statut: "annule", supprime_par: "user", raison_retrait: raison,
@@ -241,10 +245,11 @@ Deno.serve(async (req) => {
       // Les boutons des anciens messages de CETTE publication disparaissent.
       await admin.from("support_messages").update({ action: null })
         .eq("action_ref", String(risqueId)).in("action", ["risque", "risque_republier"]);
-      const repli = gabaritRetrait(r.nom || "cette personne", r.cause || "", raison, ref);
-      const entree = `NOM de la personne indiquée : ${r.nom || "cette personne"}\n` +
-                     `CAUSE écrite par le client (fautes comprises) : ${r.cause || ""}\n` +
-                     `RAISON DU RETRAIT écrite par le client : ${raison}\nREFERENCE : ${ref}`;
+      const prenom = String((r as any).prenom || r.nom || "cette personne").trim() || "cette personne";
+      const repli = gabaritRetrait(prenom, r.cause || "", raison, ref);
+      const entree = `PRÉNOM public de la personne : ${prenom}\n` +
+                     `FAITS bruts écrits par le client (fautes comprises) : ${r.cause || ""}\n` +
+                     `RAISON DU RETRAIT écrite par le client : ${raison}\nRÉFÉRENCE : ${ref}`;
       const redige = await rediger(admin, CONSIGNE_RETRAIT, entree, repli, ref);
       const { error: em } = await admin.from("support_messages").insert({
         thread_id: fil, auteur: "equipe", texte: redige.texte, lu_equipe: true,
@@ -257,12 +262,12 @@ Deno.serve(async (req) => {
 
     // action === "republier" : MEME publication (meme id) remise en attente.
     if (String(r.statut) !== "annule") {
-      return rep({ success: false, erreur: "Cette publication n'est pas retirée." });
+      return rep({ success: false, erreur: "Ce signalement n'est pas retiré." });
     }
     // 19/12/2026 — une suppression posee par l'admin ne peut jamais etre levee
     // par le user (quel que soit le bouton sur lequel il appuie).
     if (String(r.supprime_par || "").toLowerCase() === "admin") {
-      return rep({ success: false, erreur: "Cette publication a été retirée par l'équipe ColisConnect : elle ne peut pas être republiée." });
+      return rep({ success: false, erreur: "Ce signalement a été retiré par l'équipe ColisConnect : il ne peut pas être republié." });
     }
     const { error: eu } = await admin.from("personnes_risque").update({
       statut: "en_attente", supprime_par: null, traite_le: null, traite_par: null, raison_retrait: null,
@@ -270,9 +275,10 @@ Deno.serve(async (req) => {
     if (eu) throw eu;
     await admin.from("support_messages").update({ action: null })
       .eq("action_ref", String(risqueId)).in("action", ["risque", "risque_republier"]);
-    const repli = gabaritRepublier(r.nom || "cette personne", r.cause || "", ref);
-    const entree = `NOM de la personne indiquée : ${r.nom || "cette personne"}\n` +
-                   `CAUSE écrite par le client (fautes comprises) : ${r.cause || ""}\nREFERENCE : ${ref}`;
+    const prenom = String((r as any).prenom || r.nom || "cette personne").trim() || "cette personne";
+    const repli = gabaritRepublier(prenom, r.cause || "", ref);
+    const entree = `PRÉNOM public de la personne : ${prenom}\n` +
+                   `FAITS bruts écrits par le client (fautes comprises) : ${r.cause || ""}\nRÉFÉRENCE : ${ref}`;
     const redige = await rediger(admin, CONSIGNE_REPUBLIER, entree, repli, ref);
     const { error: em } = await admin.from("support_messages").insert({
       thread_id: fil, auteur: "equipe", texte: redige.texte, lu_equipe: true,

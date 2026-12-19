@@ -72,6 +72,7 @@
         risqueAddModal: document.getElementById("admin-risque-add-modal"),
         risqueAddClose: document.getElementById("admin-risque-add-close"),
         risqueAddNom: document.getElementById("admin-risque-add-nom"),
+        risqueAddPrenom: document.getElementById("admin-risque-add-prenom"),
         risqueAddCause: document.getElementById("admin-risque-add-cause"),
         risqueAddErreur: document.getElementById("admin-risque-add-erreur"),
         risqueAddCancel: document.getElementById("admin-risque-add-cancel"),
@@ -93,7 +94,7 @@
         moderation: "Modération & Flags",
         "ai-moderation": "Modération IA (DeepSeek)",
         "ai-assistant": "Assistant IA (God Mode)",
-        "risque-attente": "Personnes à risque en attente",
+        "risque-attente": "Signalements en attente",
         security: "Sécurité & Blocages",
         audit: "Journal d'Audit"
     };
@@ -541,6 +542,10 @@ ${agreementBtn}
             .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     }
 
+    function splitPartRisque(valeur) {
+        return String(valeur || "").trim().split(/\s+/)[0] || "";
+    }
+
     function filtrerRisques(rows) {
         const q = normaliserTexteRisque(state.risqueSearch);
         if (!q) return rows;
@@ -548,9 +553,10 @@ ${agreementBtn}
         const qId = q.replace(/^#/, "");
         return rows.filter((r) => {
             const nom = normaliserTexteRisque(r.nom);
+            const prenom = normaliserTexteRisque(r.prenom);
             const id = String(r.id === null || r.id === undefined ? "" : r.id).toLowerCase();
             const tel = String(r.telephone || "").replace(/\D/g, "");
-            if (nom.includes(q)) return true;
+            if (nom.includes(q) || prenom.includes(q)) return true;
             if (id.includes(qId)) return true;
             if (qDigits && tel && tel.includes(qDigits)) return true;
             return false;
@@ -568,7 +574,7 @@ ${agreementBtn}
         if (!items.length) {
             const msg = String(state.risqueSearch || "").trim()
                 ? "Aucun résultat pour cette recherche."
-                : "Aucune personne à risque.";
+                : "Aucun signalement.";
             els.risqueAttenteBody.innerHTML = `<tr><td colspan="8">${escapeHtml(msg)}</td></tr>`;
             return;
         }
@@ -577,18 +583,21 @@ ${agreementBtn}
             const clsEtat = etat === "active" ? "ok" : etat.indexOf("supprimer") === 0 ? "danger" : "warn";
             const id = escapeHtml(String(r.id));
             const actions = etat === "attente"
-                ? `<button type="button" class="btn primary sm" data-risque-confirmer="${id}">Confirmer le risque</button>
-<button type="button" class="btn danger sm" data-risque-annuler="${id}">Annuler le risque</button>`
+                ? `<button type="button" class="btn primary sm" data-risque-confirmer="${id}">Confirmer le signalement</button>
+<button type="button" class="btn danger sm" data-risque-annuler="${id}">Annuler le signalement</button>`
                 : etat === "active"
-                    ? `<button type="button" class="btn danger sm" data-risque-annuler="${id}">Annuler le risque</button>`
-                    : `<button type="button" class="btn warn sm" data-risque-retablir="${id}">Rétablir le risque</button>`;
+                    ? `<button type="button" class="btn danger sm" data-risque-annuler="${id}">Annuler le signalement</button>`
+                    : `<button type="button" class="btn warn sm" data-risque-retablir="${id}">Rétablir le signalement</button>`;
+            const prenomPublic = String(r.prenom || splitPartRisque(r.nom) || "-");
+            const nomInterne = String(r.nom || "");
+            const deuxNoms = nomInterne && nomInterne !== prenomPublic;
             return `<tr data-risque-id="${id}">
 <td title="ID du client ayant rempli le formulaire">${escapeHtml(r.cree_par || "-")}</td>
-<td>${escapeHtml(r.nom || "-")}</td>
+<td>${escapeHtml(prenomPublic)}${deuxNoms ? `<br><small style="color:#9aa4b2">${escapeHtml(nomInterne)}</small>` : ""}</td>
 <td>${escapeHtml(formatRisquePays(r))}</td>
 <td>${escapeHtml(valeurRisqueOu(r.telephone, "inconnu"))}</td>
 <td>${escapeHtml(valeurRisqueOu(r.email, "nan"))}</td>
-<td><button type="button" class="btn ghost sm" data-risque-voir="${id}">Voir la cause</button></td>
+<td><button type="button" class="btn ghost sm" data-risque-voir="${id}">Voir les faits</button></td>
 <td><span class="status-badge ${clsEtat}">${escapeHtml(etat)}</span></td>
 <td><div class="admin-actions">${actions}</div></td>
 </tr>`;
@@ -599,7 +608,7 @@ ${agreementBtn}
         if (!window.ccSupabase) throw new Error("Supabase indisponible");
         const { data, error } = await window.ccSupabase
             .from("personnes_risque")
-            .select("id, source, statut, supprime_par, cree_par, cible_id, nom, nationalite, pays_depart, pays_arrivee, pays_inconnu, telephone, email, cause, created_at")
+            .select("id, source, statut, supprime_par, cree_par, cible_id, nom, prenom, nationalite, pays_depart, pays_arrivee, pays_inconnu, telephone, email, cause, created_at")
             .order("created_at", { ascending: true });
         if (error) throw error;
         return data || [];
@@ -607,7 +616,11 @@ ${agreementBtn}
 
     function ouvrirCauseRisque(row) {
         if (!els.risqueCauseModal) return;
-        if (els.risqueCauseNom) els.risqueCauseNom.textContent = row.nom ? `Personne signalée : ${row.nom}` : "";
+        if (els.risqueCauseNom) {
+            const p = row.prenom || splitPartRisque(row.nom);
+            const n = row.nom && row.nom !== p ? ` (nom interne : ${row.nom})` : "";
+            els.risqueCauseNom.textContent = p ? `Signalement concernant : ${p}${n}` : "";
+        }
         if (els.risqueCauseTexte) els.risqueCauseTexte.textContent = row.cause || "(aucune cause)";
         els.risqueCauseModal.classList.remove("hidden");
         els.risqueCauseClose?.focus();
@@ -625,20 +638,24 @@ ${agreementBtn}
         const nom = user.fullName || user.full_name || "Utilisateur";
         const mail = String(user.email || "").trim();
         if (els.risqueAddNom) els.risqueAddNom.textContent = mail ? `${nom} — ${mail}` : nom;
+        if (els.risqueAddPrenom) {
+            els.risqueAddPrenom.value = splitPartRisque(nom);
+            els.risqueAddPrenom.classList.remove("is-invalid");
+        }
         if (els.risqueAddCause) {
             els.risqueAddCause.value = "";
             els.risqueAddCause.classList.remove("is-invalid");
         }
         if (els.risqueAddErreur) {
-            els.risqueAddErreur.textContent = "La cause est obligatoire.";
+            els.risqueAddErreur.textContent = "Les faits sont obligatoires.";
             els.risqueAddErreur.hidden = true;
         }
         if (els.risqueAddSubmit) {
             els.risqueAddSubmit.disabled = false;
-            els.risqueAddSubmit.textContent = "Publier le risque";
+            els.risqueAddSubmit.textContent = "Enregistrer le signalement";
         }
         els.risqueAddModal.classList.remove("hidden");
-        els.risqueAddCause?.focus();
+        els.risqueAddPrenom?.focus();
     }
 
     function fermerAjoutRisque() {
@@ -650,9 +667,11 @@ ${agreementBtn}
         const user = state.risqueTarget;
         if (!user) return;
         const cause = String(els.risqueAddCause?.value || "").trim();
+        const nomComplet = user.fullName || user.full_name || "";
+        const prenomPublic = String(els.risqueAddPrenom?.value || "").trim() || splitPartRisque(nomComplet);
         if (!cause) {
             if (els.risqueAddErreur) {
-                els.risqueAddErreur.textContent = "La cause est obligatoire.";
+                els.risqueAddErreur.textContent = "Les faits sont obligatoires.";
                 els.risqueAddErreur.hidden = false;
             }
             els.risqueAddCause?.classList.add("is-invalid");
@@ -665,13 +684,14 @@ ${agreementBtn}
         }
         if (els.risqueAddSubmit) {
             els.risqueAddSubmit.disabled = true;
-            els.risqueAddSubmit.textContent = "Publication…";
+            els.risqueAddSubmit.textContent = "Enregistrement…";
         }
         try {
             const { data, error } = await window.ccSupabase.rpc("cc_risque_admin", {
                 p_cible: user.id,
                 p_cause: cause,
-                p_nom: user.fullName || user.full_name || "",
+                p_nom: nomComplet,
+                p_prenom: prenomPublic,
                 p_email: user.email || "",
                 p_telephone: user.phoneNumber || user.phone_number || user.phone_number_2 || "",
                 p_nationalite: user.country || ""
@@ -679,18 +699,18 @@ ${agreementBtn}
             if (error) throw error;
             const row = Array.isArray(data) ? data[0] : data;
             fermerAjoutRisque();
-            showToast(row && row.id ? `Risque ajouté — RISQUE ID : ${row.id}` : "Risque ajouté.");
+            showToast(row && row.id ? `Signalement ajouté — RISQUE ID : ${row.id}` : "Signalement ajouté.");
             await loadAll();
         } catch (error) {
             if (els.risqueAddErreur) {
-                els.risqueAddErreur.textContent = error?.message || "Publication impossible.";
+                els.risqueAddErreur.textContent = error?.message || "Enregistrement impossible.";
                 els.risqueAddErreur.hidden = false;
             }
-            showToast(error?.message || "Publication du risque impossible.");
+            showToast(error?.message || "Enregistrement du signalement impossible.");
         } finally {
             if (els.risqueAddSubmit) {
                 els.risqueAddSubmit.disabled = false;
-                els.risqueAddSubmit.textContent = "Publier le risque";
+                els.risqueAddSubmit.textContent = "Enregistrer le signalement";
             }
         }
     }
@@ -771,7 +791,7 @@ ${agreementBtn}
                 ["Flags", () => api("/api/admin/flags")],
                 ["Audit", () => api("/api/admin/audit-log?limit=160")],
                 ["QR plateforme", () => api("/api/settings/platform-qr")],
-                ["Personnes a risque", () => chargerRisqueEnAttente()],
+                ["Signalements", () => chargerRisqueEnAttente()],
                 ["Moderation IA", () => api("/api/admin/ai-moderation/logs")]
             ];
             const results = await Promise.allSettled(calls.map(([, fn]) => fn()));
@@ -977,7 +997,7 @@ ${agreementBtn}
 
         els.refreshBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur.")));
         els.reloadAnalyticsBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur analytics.")));
-        els.risqueRefreshBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur personnes a risque.")));
+        els.risqueRefreshBtn?.addEventListener("click", () => loadAll().catch((e) => showToast(e.message || "Erreur signalements.")));
         els.risqueSearch?.addEventListener("input", () => {
             state.risqueSearch = String(els.risqueSearch.value || "");
             peindreRisqueEnAttente();
@@ -994,22 +1014,22 @@ ${agreementBtn}
             const confirmer = target.closest("[data-risque-confirmer]");
             if (confirmer) {
                 const id = confirmer.getAttribute("data-risque-confirmer");
-                if (!window.confirm("Confirmer ce risque ? La personne sera ajoutee a la liste des personnes a risque.")) return;
-                majRisqueStatut(id, "confirme", "Risque confirme.");
+                if (!window.confirm("Confirmer ce signalement ? Le prénom sera publié dans la section des signalements de litiges non résolus.")) return;
+                majRisqueStatut(id, "confirme", "Signalement confirmé.");
                 return;
             }
             const annuler = target.closest("[data-risque-annuler]");
             if (annuler) {
                 const id = annuler.getAttribute("data-risque-annuler");
-                if (!window.confirm("Annuler ce signalement ? Il sera retire de la liste en attente.")) return;
-                majRisqueStatut(id, "annule", "Signalement annule.");
+                if (!window.confirm("Annuler ce signalement ? Il sera retiré de la liste en attente.")) return;
+                majRisqueStatut(id, "annule", "Signalement annulé.");
                 return;
             }
             const retablir = target.closest("[data-risque-retablir]");
             if (retablir) {
                 const id = retablir.getAttribute("data-risque-retablir");
-                if (!window.confirm("Rétablir ce risque ? La publication repassera en attente de confirmation.")) return;
-                majRisqueStatut(id, "en_attente", "Risque rétabli en attente.");
+                if (!window.confirm("Rétablir ce signalement ? Il repassera en attente de confirmation.")) return;
+                majRisqueStatut(id, "en_attente", "Signalement rétabli en attente.");
             }
         });
         els.risqueCauseClose?.addEventListener("click", fermerCauseRisque);
@@ -1025,6 +1045,9 @@ ${agreementBtn}
         els.risqueAddCause?.addEventListener("input", () => {
             els.risqueAddCause.classList.remove("is-invalid");
             if (els.risqueAddErreur) els.risqueAddErreur.hidden = true;
+        });
+        els.risqueAddPrenom?.addEventListener("input", () => {
+            els.risqueAddPrenom.classList.remove("is-invalid");
         });
         document.addEventListener("keydown", (event) => {
             if (event.key !== "Escape") return;

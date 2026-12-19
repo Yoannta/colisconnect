@@ -476,7 +476,7 @@
 
         .chat-bubble-action:hover { background: rgba(0, 0, 0, 0.5); }
         .chat-bubble-action:disabled { opacity: 0.6; cursor: default; }
-        /* 19/12/2026 — deux boutons lies a une publication de risque */
+        /* 19/12/2026 — deux boutons lies a un signalement de litige */
         .chat-bubble-actions { margin-top: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
         .chat-bubble-actions .chat-bubble-action { margin-top: 0; }
 
@@ -506,20 +506,20 @@
   </div>
 </div>
 
-    <!-- 19/12/2026 — popup de retrait d'une publication de personne a risque -->
+    <!-- 19/12/2026 — popup de retrait d'un signalement de litige -->
     <div id="cc-risque-retrait-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cc-risque-retrait-titre">
       <div class="modal-card cc-litige-card">
         <button type="button" class="close-modal" id="cc-risque-retrait-fermer" aria-label="Fermer">x</button>
-        <h2 id="cc-risque-retrait-titre">Retirer ma publication de risque</h2>
-        <p class="cc-litige-intro">Expliquez-nous pourquoi vous retirez cette publication.</p>
+        <h2 id="cc-risque-retrait-titre">Retirer mon signalement</h2>
+        <p class="cc-litige-intro">Expliquez-nous pourquoi vous retirez ce signalement.</p>
         <label for="cc-risque-retrait-raison">Raison du retrait</label>
-        <textarea id="cc-risque-retrait-raison" rows="4" maxlength="1000" placeholder="Dites-nous en quelques mots pourquoi vous retirez cette publication."></textarea>
+        <textarea id="cc-risque-retrait-raison" rows="4" maxlength="1000" placeholder="Dites-nous en quelques mots pourquoi vous retirez ce signalement."></textarea>
         <p id="cc-risque-retrait-erreur" class="cc-litige-erreur"></p>
-        <button type="button" class="btn primary" id="cc-risque-retrait-valider">Retirer ma publication</button>
+        <button type="button" class="btn primary" id="cc-risque-retrait-valider">Retirer mon signalement</button>
       </div>
     </div>
 
-    <script src="support-chat.js?v=20261219b" defer></script>
+    <script src="support-chat.js?v=20261219c" defer></script>
 
 </body>
 
