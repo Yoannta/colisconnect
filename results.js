@@ -1098,7 +1098,7 @@
       <form class="cc-risque-composer" data-risque-comment-form="${id}">
         <label class="cc-risque-composer-label" for="risque-comment-input-${id}">Ajouter un commentaire</label>
         <div class="cc-risque-composer-row">
-          <input id="risque-comment-input-${id}" class="cc-risque-comment-input" type="text" maxlength="400" placeholder="Écrire un commentaire…" autocomplete="off">
+          <input id="risque-comment-input-${id}" class="cc-risque-comment-input" type="text" maxlength="400" placeholder="Écrire un commentaire (sans contact)…" autocomplete="off">
           <button type="submit" class="cc-risque-send" aria-label="Publier le commentaire">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
           </button>
@@ -1201,6 +1201,27 @@
         }
     }
 
+    // 19/12/2026 — anti-contournement des frais : refus cote site AVANT tout
+    // appel serveur de tout commentaire contenant un telephone, une adresse,
+    // une localisation ou un contact (meme regle que l'Edge Function).
+    const MSG_CONTACT_COMMENTAIRE = "Ce commentaire ne peut pas être publié : les numéros de téléphone, adresses, localisations et coordonnées de contact sont interdits.";
+    const RE_TELEPHONE_COMMENTAIRE = /(?:\+?\d[\s.\-()]*){7,}\d/;
+    const RE_EMAIL_COMMENTAIRE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+    const RE_PSEUDO_COMMENTAIRE = /@[a-z0-9._-]{2,}/i;
+    const RE_URL_COMMENTAIRE = /(?:https?:\/\/|www\.|wa\.me|t\.me\/|t\.me\b|snapchat\.com|instagram\.com|facebook\.com|tiktok\.com|linktr\.ee)\S*/i;
+    const RE_DOMAINE_COMMENTAIRE = /\b[a-z0-9-]+\.(?:com|fr|sn|net|org|info|me|io|co|ci|ml|bf|tg|bj|ne|cm|ga|cd|cg|cf|dj|gm|gn|gw|km|lr|mg|mr|mu|rw|sc|sl|so|ss|st|td|tz|ug|zm|zw|app|link|site|online|xyz)\b/i;
+    const RE_CONTACT_MOTS_COMMENTAIRE = /\b(?:whats\s*app\w*|waths\s*app\w*|ouats\s*app\w*|whatsap\w*|wassap\w*|watsap\w*|telegram\w*|snapchat\w*|snap|instagram\w*|insta|facebook\w*|fb|tiktok\w*|linkedin\w*|signal|imessage\w*|contact\w*|joign\w*|appel\w*|telephone\w*|portables?|mobiles?|num(?:eros?)?|ecri(?:s|vez)[-\s]?moi|mail\w*|courriel\w*|adresses?|localis\w*|position|gps|coordonnees?|rdv|rendez[-\s]?vous|chez\s+moi|habite[zr]?|reside[zr]?|residence|je\s+vis\s+a|je\s+suis\s+(?:a|au|aux|en|dans|sur|chez)|quartier\w*|viens?|passe[rz]?\s+me\s+voir|communique\w*|mp|dm|message\s+prive|en\s+prive|envoie\w*\s+(?:moi\s+)?(?:ton|votre)\s+(?:num|tel|mail|adresse|contact))\b/;
+
+    function commentaireContientContact(texte) {
+        const brut = String(texte || "");
+        if (RE_EMAIL_COMMENTAIRE.test(brut) || RE_PSEUDO_COMMENTAIRE.test(brut)
+            || RE_TELEPHONE_COMMENTAIRE.test(brut) || RE_URL_COMMENTAIRE.test(brut)
+            || RE_DOMAINE_COMMENTAIRE.test(brut)) return true;
+        const normalise = brut.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .replace(/[\u0153\u0152]/g, "oe").toLowerCase();
+        return RE_CONTACT_MOTS_COMMENTAIRE.test(normalise);
+    }
+
     async function envoyerCommentaireRisque(form) {
         const sb = window.ccSupabase;
         const id = Number(form && form.getAttribute("data-risque-comment-form"));
@@ -1213,6 +1234,11 @@
         }
         if (!texte) {
             showToast("Écrivez un commentaire.", "error");
+            input?.focus();
+            return;
+        }
+        if (commentaireContientContact(texte)) {
+            showToast(MSG_CONTACT_COMMENTAIRE, "error");
             input?.focus();
             return;
         }

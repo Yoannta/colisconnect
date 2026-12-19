@@ -28,14 +28,40 @@ const CONSIGNE = [
   "prison, représailles, fichage, bandit, voyou.",
   "Refuse (réponds exactement REFUSER) si le commentaire est une insulte, une menace, du",
   "harcèlement, du spam, de la publicité, une accusation pénale directe, des données",
-  "personnelles, ou s'il ne contient aucun contenu utile au signalement.",
+  "personnelles, ou s'il contient ou demande un numéro de téléphone, une adresse, une",
+  "localisation, un e-mail, un pseudo, un réseau social, un lien ou toute coordonnée de",
+  "contact, même sans chiffre, ou s'il ne contient aucun contenu utile au signalement.",
   "Réponds uniquement par le commentaire réécrit, ou exactement REFUSER.",
 ].join(" ");
 
 const TERMES_INTERDITS = /\b(?:vol(?:é|e|er|eur|euse|és|ées|eurs|euses)?|escroc(?:querie|s)?|arnaq(?:ue|uer|eur|euse|ues|eurs|euses)?|fraud(?:e|eur|euse|es|eurs|euses)?|menteur|menteuse|menteurs|menteuses|coupable|coupables|criminel(?:le)?|criminels?|d[ée]lit|d[ée]lits|infraction|infractions|prison|emprisonnement|repr[ée]sailles|fich(?:é|e|age)|bandit|voyou|innocence|connard|con|salaud|salope|pute|merde|encul[ée]|fils de pute)\b/i;
+const MSG_CONTACT = "Ce commentaire ne peut pas être publié : les numéros de téléphone, adresses, localisations et coordonnées de contact sont interdits.";
+
+// 19/12/2026 — anti-contournement des frais : un commentaire ne doit jamais
+// permettre d'echanger un telephone, une adresse, une localisation ou un
+// contact (numero avec ou sans separateurs, e-mail, @pseudo, lien, reseau
+// social, demande d'appel, de rendez-vous ou d'adresse). Controle applique au
+// commentaire brut AVANT LIA et au texte reecrit APRES LIA.
+const RE_TELEPHONE = /(?:\+?\d[\s.\-()]*){7,}\d/;
 const RE_EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
-const RE_TELEPHONE = /\+?\d[\d\s.\-]{7,}\d/;
-const RE_URL = /(?:https?:\/\/|www\.)\S+/i;
+const RE_PSEUDO = /@[a-z0-9._-]{2,}/i;
+const RE_URL = /(?:https?:\/\/|www\.|wa\.me|t\.me\/|t\.me\b|snapchat\.com|instagram\.com|facebook\.com|tiktok\.com|linktr\.ee)\S*/i;
+const RE_DOMAINE = /\b[a-z0-9-]+\.(?:com|fr|sn|net|org|info|me|io|co|ci|ml|bf|tg|bj|ne|cm|ga|cd|cg|cf|dj|gm|gn|gw|km|lr|mg|mr|mu|rw|sc|sl|so|ss|st|td|tz|ug|zm|zw|app|link|site|online|xyz)\b/i;
+const RE_CONTACT_MOTS = /\b(?:whats\s*app\w*|waths\s*app\w*|ouats\s*app\w*|whatsap\w*|wassap\w*|watsap\w*|telegram\w*|snapchat\w*|snap|instagram\w*|insta|facebook\w*|fb|tiktok\w*|linkedin\w*|signal|imessage\w*|contact\w*|joign\w*|appel\w*|telephone\w*|portables?|mobiles?|num(?:eros?)?|ecri(?:s|vez)[-\s]?moi|mail\w*|courriel\w*|adresses?|localis\w*|position|gps|coordonnees?|rdv|rendez[-\s]?vous|chez\s+moi|habite[zr]?|reside[zr]?|residence|je\s+vis\s+a|je\s+suis\s+(?:a|au|aux|en|dans|sur|chez)|quartier\w*|viens?|passe[rz]?\s+me\s+voir|communique\w*|mp|dm|message\s+prive|en\s+prive|envoie\w*\s+(?:moi\s+)?(?:ton|votre)\s+(?:num|tel|mail|adresse|contact))\b/;
+
+function normaliserContact(texte: string) {
+  return String(texte || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u0153\u0152]/g, "oe")
+    .toLowerCase();
+}
+
+function contientContact(texte: string) {
+  const brut = String(texte || "");
+  if (RE_EMAIL.test(brut) || RE_PSEUDO.test(brut) || RE_TELEPHONE.test(brut)
+      || RE_URL.test(brut) || RE_DOMAINE.test(brut)) return true;
+  return RE_CONTACT_MOTS.test(normaliserContact(brut));
+}
 
 function nettoyer(texte: string) {
   let t = String(texte || "").replace(/\s+/g, " ").trim();
@@ -53,7 +79,7 @@ function estSur(texte: string) {
   const t = String(texte || "").trim();
   if (t.length < 3) return false;
   if (TERMES_INTERDITS.test(t)) return false;
-  if (RE_EMAIL.test(t) || RE_TELEPHONE.test(t) || RE_URL.test(t)) return false;
+  if (contientContact(t)) return false;
   return true;
 }
 
@@ -124,11 +150,15 @@ Deno.serve(async (req) => {
       return rep({ success: false, erreur: "signalement introuvable ou non publié" }, 200);
     }
 
+    if (contientContact(texte)) {
+      return rep({ success: false, erreur: MSG_CONTACT }, 200);
+    }
+
     const redige = await reecrire(admin, texte);
     if (redige.refuse) {
       return rep({
         success: false,
-        erreur: "Ce commentaire ne peut pas être publié. Merci d'écrire un message respectueux, factuel et sans insulte.",
+        erreur: "Ce commentaire ne peut pas être publié. Merci d'écrire un message respectueux, factuel, sans insulte ni coordonnées de contact.",
       }, 200);
     }
 
