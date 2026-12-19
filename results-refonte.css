@@ -2949,3 +2949,37 @@ body.results-page.is-calm .cc-progress > span {
     animation: none;
     width: 100%;
 }
+
+
+/* 19/12/2026 — filtre public de la section Personnes a risque.
+   PC : barre en haut (memes classes que la recherche, 3 champs).
+   Mobile : entonnoir fixe juste au-dessus de « Ajouter une personne a risque »
+   (bouton Ajouter : bas 84px mobile, 148px si #pin-bouton ; + 48px + 12px). */
+body.results-page .cc-risque-filter-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+body.results-page .cc-risque-filter-btn {
+    right: 12px;
+    bottom: 144px;
+}
+body.results-page:has(#pin-bouton) .cc-risque-filter-btn {
+    bottom: 208px;
+}
+body.results-page .cc-risque-filter-sheet .cc-sheet-head h2 {
+    line-height: 1.15;
+}
+body.results-page .cc-risque-filter-sheet .cc-sheet-foot {
+    gap: 8px;
+}
+@media (max-width: 768px) {
+    body.results-page .cc-risque-filter-btn {
+        right: 12px;
+        bottom: 144px;
+        width: 56px;
+        height: 56px;
+        padding: 0;
+    }
+    body.results-page:has(#pin-bouton) .cc-risque-filter-btn {
+        bottom: 208px;
+    }
+}

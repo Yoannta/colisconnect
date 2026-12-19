@@ -35,6 +35,12 @@
             sort: "date",
             demandCapacity: null
         },
+        // 19/12/2026 — filtre public de la section Personnes a risque.
+        filtersRisque: { nom: "", telephone: "", pays: "" },
+        risques: [],
+        risquesLoaded: false,
+        risquesError: false,
+        risquesLoading: false,
         offers: [],
         demands: [],
         offersLoaded: false,
@@ -65,6 +71,21 @@
         headline: $("results-headline"),
         risqueBack: $("risque-back"),
         risqueAdd: $("risque-add-btn"),
+        risqueFilterPanel: $("risque-filter-panel"),
+        risqueFilterForm: $("risque-filter-form"),
+        risqueFilterNom: $("risque-filter-nom"),
+        risqueFilterTel: $("risque-filter-tel"),
+        risqueFilterPays: $("risque-filter-pays"),
+        risqueFilterClear: $("risque-filter-clear"),
+        risqueFilterTrigger: $("risque-filter-trigger"),
+        risqueFilterOverlay: $("risque-filter-overlay"),
+        risqueFilterSheet: $("risque-filter-sheet"),
+        risqueFilterClose: $("rf-close"),
+        risqueMfNom: $("risque-mf-nom"),
+        risqueMfTel: $("risque-mf-tel"),
+        risqueMfPays: $("risque-mf-pays"),
+        risqueMfApply: $("risque-mf-apply"),
+        risqueMfClear: $("risque-mf-clear"),
         risqueModal: $("risque-modal"),
         risqueFoot: $("risque-modal-foot"),
         risqueRetour: $("risque-retour"),
@@ -1207,24 +1228,101 @@
         }
     }
 
-    function afficherRisques(items, erreur) {
-        if (state.section !== "risque") return;
-        const liste = Array.isArray(items) ? items : [];
-        updateCounterAndTitle(liste.length);
+    // 19/12/2026 — filtre public Personnes a risque. Le numero n'est pas compare
+    // aux chiffres caches : on construit le motif AFFICHE (3 premiers chiffres +
+    // etoiles + dernier, avec l'indicatif s'il existe), la saisie est comparee
+    // position par position et les etoiles acceptent n'importe quel chiffre
+    // jusqu'a la premiere contradiction (ex. 070******9 : 07089 -> oui,
+    // 0709213780 -> non car 0 != 9, 090 -> non car 9 != 7).
+    function motifTelephoneMasque(telephone) {
+        const brut = valeurConnue(telephone);
+        if (!brut) return [];
+        const { ind, num } = separerIndicatifRisque(brut);
+        const chiffres = String(num || "").replace(/\D/g, "");
+        if (!chiffres) return [];
+        const motifLocal = chiffres.length <= 4
+            ? chiffres
+            : `${chiffres.slice(0, 3)}${"*".repeat(chiffres.length - 4)}${chiffres.slice(-1)}`;
+        const motifs = [motifLocal];
+        const indChiffres = String(ind || "").replace(/\D/g, "");
+        if (indChiffres) motifs.push(indChiffres + motifLocal);
+        return motifs;
+    }
+
+    function telephoneMasqueCorrespond(motif, saisieChiffres) {
+        if (!saisieChiffres || !motif) return true;
+        if (saisieChiffres.length > motif.length) return false;
+        for (let i = 0; i < saisieChiffres.length; i += 1) {
+            const c = motif[i];
+            if (c !== "*" && c !== saisieChiffres[i]) return false;
+        }
+        return true;
+    }
+
+    function personneRisqueCorrespondFiltre(personne, filtres) {
+        const f = filtres || {};
+        const nom = normalize(f.nom);
+        if (nom && !normalize(personne && personne.nom).includes(nom)) return false;
+        const pays = normalize(f.pays);
+        if (pays) {
+            const zone = normalize([
+                personne && personne.pays,
+                personne && personne.nationalite,
+                personne && personne.pays_depart,
+                personne && personne.pays_arrivee
+            ].filter(Boolean).join(" "));
+            if (!zone.includes(pays)) return false;
+        }
+        const saisieChiffres = String(f.telephone || "").replace(/\D/g, "");
+        if (saisieChiffres) {
+            const motifs = motifTelephoneMasque(personne && personne.telephone);
+            if (!motifs.some((motif) => telephoneMasqueCorrespond(motif, saisieChiffres))) return false;
+        }
+        return true;
+    }
+
+    function filtrerRisquesPublics(liste) {
+        return (Array.isArray(liste) ? liste : [])
+            .filter((personne) => personneRisqueCorrespondFiltre(personne, state.filtersRisque));
+    }
+
+    function renderRisquePublicList() {
+        if (state.section !== "risque" || !els.list) return;
+        const liste = Array.isArray(state.risques) ? state.risques : [];
+        const filtres = filtrerRisquesPublics(liste);
+        updateCounterAndTitle(filtres.length);
         els.loadMore.hidden = true;
         els.loadMoreStatus.hidden = true;
-        if (!liste.length) {
+        if (state.risquesError) {
             els.list.innerHTML = `<div class="cc-empty" role="status">
-                <h2>${erreur ? "Impossible de charger les personnes à risque." : "Aucune personne à risque publiée pour le moment."}</h2>
-                <p>${erreur ? "Reessayez dans un instant." : "Les signalements confirmés par l'équipe apparaîtront ici."}</p>
+                <h2>Impossible de charger les personnes à risque.</h2>
+                <p>Reessayez dans un instant.</p>
+            </div>`;
+        } else if (!liste.length) {
+            els.list.innerHTML = `<div class="cc-empty" role="status">
+                <h2>Aucune personne à risque publiée pour le moment.</h2>
+                <p>Les signalements confirmés par l'équipe apparaîtront ici.</p>
+            </div>`;
+        } else if (!filtres.length) {
+            els.list.innerHTML = `<div class="cc-empty" role="status">
+                <h2>Aucune personne à risque ne correspond à votre recherche.</h2>
+                <p>Essayez un autre nom, un autre numéro ou un autre pays.</p>
             </div>`;
         } else {
             els.list.innerHTML = `<section class="cc-group" aria-label="Personnes à risque">
-                <div class="${OFFER_GRID_CLASS}">${liste.map(renderRisqueCard).join("")}</div>
+                <div class="${OFFER_GRID_CLASS}">${filtres.map(renderRisqueCard).join("")}</div>
             </section>`;
         }
         renderActiveChips();
         setBusy(false);
+    }
+
+    function afficherRisques(items, erreur) {
+        if (state.section !== "risque") return;
+        state.risques = Array.isArray(items) ? items : [];
+        state.risquesLoaded = true;
+        state.risquesError = !!erreur;
+        renderRisquePublicList();
     }
 
     function renderRisque() {
@@ -1233,6 +1331,8 @@
         els.loadMoreStatus.hidden = true;
         const sb = window.ccSupabase;
         if (!sb) { afficherRisques([]); return; }
+        state.risquesLoaded = false;
+        state.risquesError = false;
         els.list.innerHTML = skeletonHtml(3);
         setCounter("Chargement…");
         sb.rpc("cc_risques_publics").then((r) => {
@@ -1243,6 +1343,98 @@
             if (state.section !== "risque") return;
             console.error("Chargement personnes a risque impossible :", error);
             afficherRisques([], true);
+        });
+    }
+
+    function syncRisqueFilterInputs() {
+        const f = state.filtersRisque || {};
+        if (els.risqueFilterNom) els.risqueFilterNom.value = f.nom || "";
+        if (els.risqueFilterTel) els.risqueFilterTel.value = f.telephone || "";
+        if (els.risqueFilterPays) els.risqueFilterPays.value = f.pays || "";
+        if (els.risqueMfNom) els.risqueMfNom.value = f.nom || "";
+        if (els.risqueMfTel) els.risqueMfTel.value = f.telephone || "";
+        if (els.risqueMfPays) els.risqueMfPays.value = f.pays || "";
+    }
+
+    function lireFiltresRisque(nomId, telId, paysId) {
+        state.filtersRisque = {
+            nom: String($(nomId)?.value || "").trim(),
+            telephone: String($(telId)?.value || "").trim(),
+            pays: String($(paysId)?.value || "").trim()
+        };
+    }
+
+    function appliquerFiltresRisque() {
+        syncRisqueFilterInputs();
+        if (state.section === "risque" && state.risquesLoaded) {
+            renderRisquePublicList();
+        } else if (state.section === "risque") {
+            renderRisque();
+        }
+    }
+
+    function openRisqueFilterSheet() {
+        if (!els.risqueFilterSheet || !els.risqueFilterOverlay) return;
+        state.lastFocus = document.activeElement;
+        syncRisqueFilterInputs();
+        els.risqueFilterOverlay.hidden = false;
+        els.risqueFilterSheet.hidden = false;
+        document.documentElement.classList.add("cc-sheet-open");
+        setBackgroundInert(true);
+        els.risqueMfNom?.focus();
+    }
+
+    function closeRisqueFilterSheet({ restoreFocus = true } = {}) {
+        if (!els.risqueFilterSheet || !els.risqueFilterOverlay) return;
+        els.risqueFilterSheet.hidden = true;
+        els.risqueFilterOverlay.hidden = true;
+        document.documentElement.classList.remove("cc-sheet-open");
+        setBackgroundInert(false);
+        if (restoreFocus && state.lastFocus && typeof state.lastFocus.focus === "function") {
+            state.lastFocus.focus();
+        }
+        state.lastFocus = null;
+    }
+
+    function bindRisqueFilter() {
+        els.risqueFilterForm?.addEventListener("submit", (event) => {
+            event.preventDefault();
+            lireFiltresRisque("risque-filter-nom", "risque-filter-tel", "risque-filter-pays");
+            appliquerFiltresRisque();
+        });
+        els.risqueFilterClear?.addEventListener("click", () => {
+            state.filtersRisque = { nom: "", telephone: "", pays: "" };
+            appliquerFiltresRisque();
+        });
+        els.risqueFilterTrigger?.addEventListener("click", openRisqueFilterSheet);
+        els.risqueFilterClose?.addEventListener("click", () => closeRisqueFilterSheet());
+        els.risqueFilterOverlay?.addEventListener("click", () => closeRisqueFilterSheet());
+        els.risqueFilterSheet?.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                closeRisqueFilterSheet();
+                return;
+            }
+            trapFocus(event, els.risqueFilterSheet);
+        });
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape") return;
+            if (els.risqueFilterSheet && !els.risqueFilterSheet.hidden) {
+                event.preventDefault();
+                closeRisqueFilterSheet();
+            }
+        });
+        els.risqueMfClear?.addEventListener("click", () => {
+            ["risque-mf-nom", "risque-mf-tel", "risque-mf-pays"].forEach((id) => {
+                const input = $(id);
+                if (input) input.value = "";
+            });
+            els.risqueMfNom?.focus();
+        });
+        els.risqueMfApply?.addEventListener("click", () => {
+            lireFiltresRisque("risque-mf-nom", "risque-mf-tel", "risque-mf-pays");
+            closeRisqueFilterSheet({ restoreFocus: true });
+            appliquerFiltresRisque();
         });
     }
 
@@ -1675,6 +1867,11 @@
         if (els.searchPanel) {
             els.searchPanel.classList.toggle("cc-search-panel--demand", section === "demand");
             els.searchPanel.hidden = section === "risque";
+        }
+        if (els.risqueFilterPanel) els.risqueFilterPanel.hidden = section !== "risque";
+        if (els.risqueFilterTrigger) els.risqueFilterTrigger.hidden = section !== "risque";
+        if (section !== "risque" && els.risqueFilterSheet && !els.risqueFilterSheet.hidden) {
+            closeRisqueFilterSheet({ restoreFocus: false });
         }
         if (els.searchWeightField) els.searchWeightField.hidden = section === "demand";
         if (els.searchCapacityField) els.searchCapacityField.hidden = section !== "demand";
@@ -2520,7 +2717,8 @@
 
     function setBackgroundInert(inert) {
         if (!("inert" in HTMLElement.prototype)) return;
-        [$("results-shell"), $("site-header-root"), $("mobile-bottom-nav-root"), els.floating].forEach((element) => {
+        [$("results-shell"), $("site-header-root"), $("mobile-bottom-nav-root"), els.floating,
+         els.risqueFilterTrigger, els.risqueAdd, els.risqueBack].forEach((element) => {
             if (element) element.inert = Boolean(inert);
         });
     }
@@ -2760,6 +2958,7 @@
         bindSectionControls();
         bindSearchControls();
         bindSheet();
+        bindRisqueFilter();
         bindDemandModal();
         bindRisqueModal();
         bindCurrency();
@@ -2799,6 +2998,7 @@
         }
         if (CC.setupCountryInput) {
             ["search-origin", "search-dest", "mf-origin", "mf-dest", "demand-origin", "demand-destination",
+             "risque-filter-pays", "risque-mf-pays",
              "risque-nationalite", "risque-trajet-depart", "risque-trajet-arrivee"]
                 .forEach((id) => {
                     const input = $(id);

@@ -34,7 +34,7 @@
 
     <link rel="stylesheet" href="assets/flag-icons/css/flag-icons.min.css">
     <link rel="stylesheet" href="style.css?v=20261219c">
-    <link rel="stylesheet" href="results-refonte.css?v=20261103a">
+    <link rel="stylesheet" href="results-refonte.css?v=20261219a">
     <link rel="stylesheet" href="demand-modal.css?v=4">
 
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
@@ -48,7 +48,7 @@
     <script defer src="offer-card.js?v=20261208b"></script>
     <script defer src="results-card.js?v=20261208a"></script>
     <script defer src="demand-modal.js?v=20261216a"></script>
-    <script defer src="results.js?v=20261219g"></script>
+    <script defer src="results.js?v=20261219h"></script>
 </head>
 
 <body class="results-page">
@@ -209,6 +209,40 @@
             </form>
         </section>
 
+        <!-- 19/12/2026 — filtre public de la section Personnes à risque : même
+             style que la recherche (barre PC en haut, feuille mobile via entonnoir). -->
+        <section id="risque-filter-panel" class="cc-search-panel cc-risque-filter-panel" aria-label="Filtrer les personnes à risque" hidden>
+            <form id="risque-filter-form" class="cc-search-form" novalidate>
+                <div class="cc-search-fields cc-risque-filter-fields">
+                    <div class="cc-field">
+                        <label for="risque-filter-nom">Nom</label>
+                        <div class="cc-field-control">
+                            <input id="risque-filter-nom" type="text" autocomplete="off" placeholder="Nom de la personne">
+                        </div>
+                    </div>
+                    <div class="cc-field">
+                        <label for="risque-filter-tel">Numéro de téléphone</label>
+                        <div class="cc-field-control">
+                            <input id="risque-filter-tel" type="tel" inputmode="numeric" autocomplete="off" placeholder="Ex. 070 ou 070******9">
+                        </div>
+                    </div>
+                    <div class="cc-field">
+                        <label for="risque-filter-pays">Pays</label>
+                        <div class="cc-field-control">
+                            <input id="risque-filter-pays" type="text" autocomplete="off" placeholder="Pays">
+                        </div>
+                    </div>
+                </div>
+                <div class="cc-search-actions">
+                    <button type="submit" id="risque-filter-submit" class="cc-btn cc-btn-primary">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="M16.5 16.5L21 21"></path></svg>
+                        <span>Filtrer</span>
+                    </button>
+                    <button type="button" id="risque-filter-clear" class="cc-btn cc-btn-secondary">Effacer</button>
+                </div>
+            </form>
+        </section>
+
         <!-- 4. Filtres actifs : rendu seulement s'il y a au moins un chip (S-13) -->
         <section id="active-filters" class="cc-active-filters" aria-label="Filtres actifs" hidden>
             <div class="cc-active-filters-head"><span>Filtres actifs</span></div>
@@ -241,6 +275,12 @@
     <button type="button" id="risque-add-btn" class="cc-risque-add" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
         <span>Ajouter une personne à risque</span>
+    </button>
+
+    <!-- 19/12/2026 — entonnoir de filtre de la section Personnes à risque (mobile),
+         placé juste au-dessus de « Ajouter une personne à risque ». -->
+    <button type="button" id="risque-filter-trigger" class="cc-floating-filter cc-risque-filter-btn" aria-haspopup="dialog" aria-controls="risque-filter-sheet" aria-label="Filtrer les personnes à risque" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
     </button>
 
     <!-- Bouton flottant de filtres (mobile seulement) -->
@@ -316,6 +356,36 @@
         <footer class="cc-sheet-foot">
             <button type="button" id="mf-clear-all" class="cc-btn cc-btn-ghost">Effacer tout</button>
             <button type="button" id="mf-apply" class="cc-btn cc-btn-primary">Appliquer les filtres</button>
+        </footer>
+    </aside>
+
+    <!-- 19/12/2026 — feuille de filtre Personnes à risque (mobile). -->
+    <div id="risque-filter-overlay" class="cc-overlay" hidden></div>
+    <aside id="risque-filter-sheet" class="cc-sheet cc-risque-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="rf-title" tabindex="-1" hidden>
+        <div class="cc-sheet-handle" aria-hidden="true"></div>
+        <header class="cc-sheet-head">
+            <h2 id="rf-title">Filtrer les personnes à risque</h2>
+            <button type="button" id="rf-close" class="cc-icon-btn" aria-label="Fermer">&times;</button>
+        </header>
+        <div class="cc-sheet-body" id="rf-body">
+            <section class="cc-sheet-section" aria-label="Recherche">
+                <div class="cc-field">
+                    <label for="risque-mf-nom">Nom</label>
+                    <input id="risque-mf-nom" type="text" autocomplete="off" placeholder="Nom de la personne">
+                </div>
+                <div class="cc-field">
+                    <label for="risque-mf-tel">Numéro de téléphone</label>
+                    <input id="risque-mf-tel" type="tel" inputmode="numeric" autocomplete="off" placeholder="Ex. 070 ou 070******9">
+                </div>
+                <div class="cc-field">
+                    <label for="risque-mf-pays">Pays</label>
+                    <input id="risque-mf-pays" type="text" autocomplete="off" placeholder="Pays">
+                </div>
+            </section>
+        </div>
+        <footer class="cc-sheet-foot">
+            <button type="button" id="risque-mf-clear" class="cc-btn cc-btn-ghost">Effacer tout</button>
+            <button type="button" id="risque-mf-apply" class="cc-btn cc-btn-primary">Appliquer les filtres</button>
         </footer>
     </aside>
 
