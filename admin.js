@@ -7,6 +7,7 @@
         offersQuery: "",
         offersPendingOnly: false,
         loading: false,
+        pendingReload: false,
         loadingAi: false,
         userRows: [],
         risqueRows: [],
@@ -761,8 +762,9 @@ ${agreementBtn}
             setGuardMode(true);
             return;
         }
-        if (state.loading) return;
+        if (state.loading) { state.pendingReload = true; return; }
         state.loading = true;
+        state.pendingReload = false;
         showToast("Chargement des données admin...");
 
         try {
@@ -836,6 +838,10 @@ ${agreementBtn}
             showToast(error.message || "Erreur chargement admin.");
         } finally {
             state.loading = false;
+            if (state.pendingReload) {
+                state.pendingReload = false;
+                loadAll().catch((e) => showToast(e.message || "Erreur chargement admin."));
+            }
         }
     }
 
