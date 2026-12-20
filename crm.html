@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>CRM — ColisConnect</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="logo_final.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20261220a">
+    <link rel="stylesheet" href="crm.css?v=20261220a">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="supabase-init.js?v=2"></script>
+    <script defer src="responsive.js"></script>
+    <script defer src="standalone-common.js?v=20261217a"></script>
+    <script defer src="crm.js?v=20261220a"></script>
+</head>
+
+<body class="crm-page">
+    <!-- Icones de la maquette (memes traces) -->
+    <svg class="crm-sprite" width="0" height="0" aria-hidden="true">
+        <symbol id="crm-i-arrow" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+        <symbol id="crm-i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+        <symbol id="crm-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="crm-i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+        <symbol id="crm-i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+        <symbol id="crm-i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+        <symbol id="crm-i-plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></symbol>
+        <symbol id="crm-i-ship" viewBox="0 0 24 24"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/><path d="M12 2v3"/></symbol>
+        <symbol id="crm-i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+        <symbol id="crm-i-city" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/></symbol>
+    </svg>
+
+    <main class="crm-app">
+        <header class="crm-top">
+            <button class="crm-back" type="button" id="crm-back" aria-label="Retour"><svg aria-hidden="true"><use href="#crm-i-arrow"/></svg></button>
+            <h1 class="crm-h1">CRM</h1>
+        </header>
+
+        <section class="crm-card">
+            <h2>Votre lien client</h2>
+            <p class="crm-hint">Copiez-le et envoyez-le à vos clients.</p>
+            <div class="crm-linkrow">
+                <input id="crm-lien" class="crm-field" type="text" readonly aria-label="Votre lien client" value="">
+                <button id="crm-copier" class="crm-pill" type="button"><svg aria-hidden="true"><use href="#crm-i-copy"/></svg>Copier</button>
+            </div>
+        </section>
+
+        <section class="crm-card">
+            <h2>Mes services</h2>
+            <button id="crm-ouvrir" class="crm-primary" type="button"><svg aria-hidden="true"><use href="#crm-i-plus"/></svg>Ajouter un service</button>
+            <div id="crm-empty" class="crm-empty">Aucun service pour le moment.</div>
+            <div id="crm-services-list" class="crm-services-list" hidden></div>
+        </section>
+    </main>
+
+    <!-- ============ FORMULAIRE « AJOUTER UN SERVICE » ============ -->
+    <dialog id="crm-form-dlg" class="crm-sheet" aria-labelledby="crm-form-titre">
+        <div class="crm-sh-h">
+            <h2 id="crm-form-titre">Ajouter un service</h2>
+            <button id="crm-fermer" class="crm-x" type="button" aria-label="Fermer"><svg aria-hidden="true"><use href="#crm-i-x"/></svg></button>
+        </div>
+
+        <form id="crm-svc" class="crm-sheet-body" novalidate>
+            <div>
+                <label class="crm-lab" for="crm-nom">Nom du service</label>
+                <input id="crm-nom" class="crm-field" type="text" placeholder="Ex. Express" autocomplete="off">
+            </div>
+
+            <fieldset>
+                <legend class="crm-lab">Moyen de transport</legend>
+                <div class="crm-seg">
+                    <label><input type="radio" name="crm-transport" value="avion" checked><span><svg aria-hidden="true"><use href="#crm-i-plane"/></svg>Avion</span></label>
+                    <label><input type="radio" name="crm-transport" value="bateau"><span><svg aria-hidden="true"><use href="#crm-i-ship"/></svg>Bateau</span></label>
+                </div>
+            </fieldset>
+
+            <div>
+                <label class="crm-lab" for="crm-duree">Durée</label>
+                <div class="crm-inp"><input id="crm-duree" type="number" inputmode="numeric" min="0" placeholder="Ex. 5"><span class="crm-sfx">jours</span></div>
+            </div>
+
+            <h3 class="crm-sec">Suivi de colis</h3>
+            <div class="crm-rt">
+                <div class="crm-nd">
+                    <label class="crm-lab" for="crm-depart">Pays de départ</label>
+                    <input id="crm-depart" class="crm-field" type="text" placeholder="Ex. Chine" autocomplete="off">
+                </div>
+                <div id="crm-escales" style="display:contents"></div>
+                <div class="crm-nd crm-add"><button id="crm-add-escale" class="crm-dash" type="button"><svg aria-hidden="true"><use href="#crm-i-plus"/></svg>Ajouter une escale</button></div>
+                <div class="crm-nd">
+                    <label class="crm-lab" for="crm-arrivee">Pays d’arrivée</label>
+                    <input id="crm-arrivee" class="crm-field" type="text" placeholder="Ex. Côte d’Ivoire" autocomplete="off">
+                </div>
+            </div>
+
+            <div id="crm-prev" class="crm-prev">
+                <div class="crm-cap">Aperçu du suivi</div>
+                <div class="crm-pw">
+                    <div id="crm-tk" class="crm-tk" role="group" aria-label="Aperçu du suivi"></div>
+                    <button id="crm-nx" class="crm-nx" type="button" aria-label="Voir les étapes suivantes" hidden><svg aria-hidden="true"><use href="#crm-i-right"/></svg></button>
+                </div>
+            </div>
+
+            <div>
+                <label id="crm-prix-lab" class="crm-lab" for="crm-prix">Prix par kilo</label>
+                <div class="crm-inp"><input id="crm-prix" type="number" inputmode="decimal" min="0" placeholder="Ex. 12"><span id="crm-prix-sfx" class="crm-sfx">CA$ / kg</span></div>
+                <p id="crm-prix-note" class="crm-note" hidden>CBM = mètre cube</p>
+            </div>
+            <p id="crm-form-erreur" class="crm-error" role="alert" hidden></p>
+        </form>
+
+        <div class="crm-foot">
+            <button id="crm-annuler" class="crm-ghost" type="button">Annuler</button>
+            <button id="crm-enregistrer" class="crm-primary" type="submit" form="crm-svc">Enregistrer</button>
+        </div>
+    </dialog>
+
+    <!-- ============ FENETRE « AJOUTER UNE ESCALE » (une seule fenetre, 3 vues) ============ -->
+    <dialog id="crm-esc" class="crm-pop" aria-labelledby="crm-esc-titre">
+        <div id="crm-v-choix">
+            <h2 id="crm-esc-titre">Cette escale est…</h2>
+            <div class="crm-choices">
+                <button id="crm-ch-pays" class="crm-choice" type="button"><svg aria-hidden="true"><use href="#crm-i-globe"/></svg><span><b>Un pays</b><small>Ex. Cameroun</small></span></button>
+                <button id="crm-ch-ville" class="crm-choice" type="button"><svg aria-hidden="true"><use href="#crm-i-city"/></svg><span><b>Une ville</b><small>Ex. Paris</small></span></button>
+            </div>
+            <button id="crm-esc-annuler" class="crm-cancel" type="button">Annuler</button>
+        </div>
+
+        <div id="crm-v-pays" hidden>
+            <div class="crm-ph"><button class="crm-bk" type="button" data-crm-retour aria-label="Retour"><svg aria-hidden="true"><use href="#crm-i-left"/></svg></button><h2 id="crm-esc-pays-titre">Ajouter un pays</h2></div>
+            <label class="crm-lab" for="crm-esc-pays">Pays</label>
+            <input id="crm-esc-pays" class="crm-field" type="text" placeholder="Ex. Cameroun" autocomplete="off">
+            <button id="crm-ok-pays" class="crm-primary" type="button">Ajouter l’escale</button>
+        </div>
+
+        <div id="crm-v-ville" hidden>
+            <div class="crm-ph"><button class="crm-bk" type="button" data-crm-retour aria-label="Retour"><svg aria-hidden="true"><use href="#crm-i-left"/></svg></button><h2>Ajouter une ville</h2></div>
+            <label class="crm-lab" for="crm-ville-pays">Pays de la ville</label>
+            <input id="crm-ville-pays" class="crm-field" type="text" placeholder="Ex. France" autocomplete="off">
+            <label class="crm-lab" for="crm-ville-nom">Ville</label>
+            <input id="crm-ville-nom" class="crm-field" type="text" placeholder="Ex. Paris" autocomplete="off">
+            <button id="crm-ok-ville" class="crm-primary" type="button">Ajouter l’escale</button>
+        </div>
+    </dialog>
+</body>
+</html>
