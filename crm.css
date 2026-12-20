@@ -633,7 +633,9 @@ body.crm-page .crm-tk {
 body.crm-page .crm-tk::-webkit-scrollbar { display: none; }
 
 body.crm-page .crm-st {
-    flex: 1 0 72px;
+    /* 4 points = 4 x 25 % : tout tient dans la largeur ; des le 5e point,
+       la rangee depasse et defile horizontalement (fleche a droite). */
+    flex: 1 0 25%;
     display: flex;
     flex-direction: column;
     align-items: center;
