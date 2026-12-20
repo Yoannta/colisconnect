@@ -719,6 +719,15 @@ body.crm-page .crm-pop {
     margin: auto;
     background: var(--crm-surface-2);
     padding: 16px;
+    /* Le navigateur met overflow:auto sur <dialog> : la liste absolute des
+       suggestions pays/villes etait coupee au bas de la modale. Visible la
+       laisse depasser (la modale reste au-dessus du fond) ; la liste garde
+       son propre defilement interne et une hauteur bornee a l'ecran. */
+    overflow: visible;
+}
+
+body.crm-page .crm-pop .cc-suggestions-list {
+    max-height: min(220px, 40vh);
 }
 
 body.crm-page .crm-pop[open] { display: block; }
