@@ -1,9 +1,9 @@
 /* ============================================================
-   CRM cargo — page de gestion (20/12/2026)
+   CRM cargo — page de gestion (21/12/2026)
    - lien client copiable (crm-client.html?c=<uuid>)
    - services en vrac (table crm_services, RLS proprietaire)
    - formulaire Ajouter un service : transport, duree, suivi de colis,
-     escales pays/ville, apercu, prix kilo/CBM
+     escales pays/ville, apercu, prix kilo/CBM avec devise (CCDevise)
    - pays et villes branches sur le composant existant (CCCommon)
    ============================================================ */
 (function () {
@@ -15,6 +15,7 @@
     // Etat du formulaire : escale = { type: "pays"|"ville", nom, pays? }
     var etat = { transport: "avion", escales: [] };
     var utilisateur = null;
+    var devisePicker = null;
 
     function esc(valeur) {
         return String(valeur == null ? "" : valeur)
@@ -60,11 +61,54 @@
         return Number.isFinite(n) ? n : null;
     }
 
+    function symboleDevise(code) {
+        var c = String(code || "CAD").toUpperCase();
+        if (window.CCDevise && typeof window.CCDevise.symbol === "function") return window.CCDevise.symbol(c);
+        if (window.CCCommon && typeof window.CCCommon.currencySymbol === "function") return window.CCCommon.currencySymbol(c);
+        return c;
+    }
+
     function afficherErreur(message) {
         var p = $("crm-form-erreur");
         if (!p) return;
         p.textContent = message || "";
         p.hidden = !message;
+    }
+
+    function afficherErreurSuivi(message) {
+        var p = $("crm-suivi-erreur");
+        if (!p) return;
+        p.textContent = message || "";
+        p.hidden = !message;
+    }
+
+    /* ---------- Devise : selecteur partage CCDevise (meme que les offres) ---------- */
+    function monterDevise() {
+        var host = $("crm-devise-selector");
+        if (!host || !window.CCDevise) return;
+        devisePicker = window.CCDevise.picker(host, {
+            inputId: "crm-devise",
+            btnId: "crm-devise-btn",
+            labelId: "crm-devise-val",
+            popId: "crm-devise-pop",
+            placeholder: "Monnaie",
+            keepEmpty: true,
+            onChange: function () { afficherErreur(""); }
+        });
+    }
+
+    function majDevises() {
+        if (!devisePicker || !window.CCDevise) return;
+        var dep = String($("crm-depart") && $("crm-depart").value || "").trim();
+        var arr = String($("crm-arrivee") && $("crm-arrivee").value || "").trim();
+        var opts = window.CCDevise.optionsForCountries(dep, arr, { fallback: "EUR" });
+        // Comme sur le formulaire des offres : ne jamais remplacer en silence
+        // une monnaie deja choisie si les pays changent.
+        var choix = String(devisePicker.get() || "").toUpperCase();
+        if (choix && !opts.some(function (o) { return o.value === choix; })) {
+            opts.unshift({ value: choix, label: "Monnaie choisie" });
+        }
+        devisePicker.setOptions(opts);
     }
 
     /* ---------- Page : lien client, copier, ouvrir/fermer le formulaire ---------- */
@@ -109,6 +153,9 @@
             }
         });
         afficherErreur("");
+        afficherErreurSuivi("");
+        if (devisePicker) devisePicker.set("");
+        majDevises();
         rendreEscales();
         rendreApercu();
         majPrix();
@@ -124,11 +171,9 @@
     function majPrix() {
         var avion = etat.transport === "avion";
         var lab = $("crm-prix-lab");
-        var sfx = $("crm-prix-sfx");
         var prix = $("crm-prix");
         var note = $("crm-prix-note");
         if (lab) lab.textContent = avion ? "Prix par kilo" : "Prix par CBM";
-        if (sfx) sfx.textContent = avion ? "CA$ / kg" : "CA$ / CBM";
         if (prix) prix.placeholder = avion ? "Ex. 12" : "Ex. 120";
         if (note) note.hidden = avion;
     }
@@ -162,8 +207,10 @@
     function majFleche() {
         var tk = $("crm-tk");
         var nx = $("crm-nx");
+        var px = $("crm-px");
         if (!tk || !nx) return;
         nx.hidden = (tk.scrollWidth - tk.clientWidth - tk.scrollLeft) <= 2;
+        if (px) px.hidden = tk.scrollLeft <= 2;
     }
 
     function rendreApercu() {
@@ -278,7 +325,8 @@
         if (s.prix === null || s.prix === undefined || s.prix === "") return "Prix non renseigné";
         var n = Number(s.prix);
         var montant = Number.isFinite(n) ? String(n).replace(".", ",") : String(s.prix);
-        return montant + " " + (s.unite_prix === "CBM" ? "CA$ / CBM" : "CA$ / kg");
+        var unite = s.unite_prix === "CBM" ? " / CBM" : " / kg";
+        return montant + " " + symboleDevise(s.devise) + unite;
     }
 
     function texteDuree(s) {
@@ -320,7 +368,7 @@
         try {
             var rep = await window.ccSupabase
                 .from("crm_services")
-                .select("id, nom, transport, duree_jours, depart_pays, escales, arrivee_pays, prix, unite_prix, created_at")
+                .select("id, nom, transport, duree_jours, depart_pays, escales, arrivee_pays, prix, devise, unite_prix, created_at")
                 .eq("cargo_id", utilisateur.id)
                 .order("created_at", { ascending: true });
             if (rep.error) throw rep.error;
@@ -333,18 +381,61 @@
     async function enregistrerService(evenement) {
         evenement.preventDefault();
         if (!utilisateur || !window.ccSupabase) return;
+        afficherErreur("");
+        afficherErreurSuivi("");
+
+        // Suivi de colis obligatoire : un service exige un pays de depart ET un
+        // pays d'arrivee valides (les memes que la liste officielle des pays).
+        var champDepart = $("crm-depart");
+        var champArrivee = $("crm-arrivee");
+        var depart = paysOfficiel(champDepart && champDepart.value);
+        var arrivee = paysOfficiel(champArrivee && champArrivee.value);
+        if (champDepart) champDepart.classList.remove("cc-country-invalid", "crm-invalid");
+        if (champArrivee) champArrivee.classList.remove("cc-country-invalid", "crm-invalid");
+        if (!depart || !arrivee) {
+            var messageSuivi = (!depart && !arrivee)
+                ? "Le pays de départ et le pays d’arrivée sont obligatoires."
+                : (!depart ? "Le pays de départ est obligatoire." : "Le pays d’arrivée est obligatoire.");
+            // crm-invalid reste visible meme quand le champ prend le focus
+            // (le composant pays retire sa propre classe cc-country-invalid au focus).
+            if (!depart && champDepart) {
+                champDepart.value = "";
+                champDepart.classList.add("cc-country-invalid", "crm-invalid");
+            }
+            if (!arrivee && champArrivee) {
+                champArrivee.value = "";
+                champArrivee.classList.add("cc-country-invalid", "crm-invalid");
+            }
+            afficherErreurSuivi(messageSuivi);
+            if (!depart && champDepart) champDepart.focus();
+            else if (champArrivee) champArrivee.focus();
+            rendreApercu();
+            return;
+        }
+        if (champDepart) champDepart.value = depart;
+        if (champArrivee) champArrivee.value = arrivee;
+        rendreApercu();
+
+        var montant = nombreOuNull($("crm-prix") && $("crm-prix").value);
+        var devise = String((devisePicker && devisePicker.get()) || ($("crm-devise") && $("crm-devise").value) || "").toUpperCase();
+        if (montant !== null && !devise) {
+            afficherErreur("Choisissez votre monnaie.");
+            $("crm-devise-btn")?.focus();
+            return;
+        }
+
         var bouton = $("crm-enregistrer");
         if (bouton) bouton.disabled = true;
-        afficherErreur("");
         var payload = {
             cargo_id: utilisateur.id,
             nom: String($("crm-nom") && $("crm-nom").value || "").trim(),
             transport: etat.transport === "bateau" ? "bateau" : "avion",
             duree_jours: nombreOuNull($("crm-duree") && $("crm-duree").value),
-            depart_pays: String($("crm-depart") && $("crm-depart").value || "").trim(),
+            depart_pays: depart,
             escales: etat.escales,
-            arrivee_pays: String($("crm-arrivee") && $("crm-arrivee").value || "").trim(),
-            prix: nombreOuNull($("crm-prix") && $("crm-prix").value),
+            arrivee_pays: arrivee,
+            prix: montant,
+            devise: devise || "CAD",
             unite_prix: etat.transport === "avion" ? "kilo" : "CBM"
         };
         try {
@@ -384,21 +475,33 @@
             });
         });
 
-        $("crm-depart")?.addEventListener("input", rendreApercu);
-        $("crm-depart")?.addEventListener("change", rendreApercu);
-        $("crm-arrivee")?.addEventListener("input", rendreApercu);
-        $("crm-arrivee")?.addEventListener("change", rendreApercu);
-        // Le composant pays existant efface au blur une saisie hors liste sans
-        // toujours emettre change (retour a la valeur du focus) : on rafraichit
-        // l'apercu juste apres son controle pour ne jamais garder un pays invalide.
+        function majSuivi() {
+            rendreApercu();
+            majDevises();
+        }
         ["crm-depart", "crm-arrivee"].forEach(function (id) {
-            $(id)?.addEventListener("blur", function () { window.setTimeout(rendreApercu, 0); });
+            $(id)?.addEventListener("input", function () {
+                this.classList.remove("cc-country-invalid", "crm-invalid");
+                afficherErreurSuivi("");
+                majSuivi();
+            });
+            $(id)?.addEventListener("change", majSuivi);
+            // Le composant pays existant efface au blur une saisie hors liste sans
+            // toujours emettre change (retour a la valeur du focus) : on rafraichit
+            // l'apercu et les devises juste apres son controle.
+            $(id)?.addEventListener("blur", function () {
+                window.setTimeout(function () { rendreApercu(); majDevises(); }, 0);
+            });
         });
+        $("crm-prix")?.addEventListener("input", function () { afficherErreur(""); });
 
         $("crm-tk")?.addEventListener("scroll", majFleche);
         window.addEventListener("resize", majFleche);
         $("crm-nx")?.addEventListener("click", function () {
             $("crm-tk")?.scrollBy({ left: 128, behavior: calme ? "auto" : "smooth" });
+        });
+        $("crm-px")?.addEventListener("click", function () {
+            $("crm-tk")?.scrollBy({ left: -128, behavior: calme ? "auto" : "smooth" });
         });
 
         $("crm-add-escale")?.addEventListener("click", ouvrirEscale);
@@ -444,8 +547,10 @@
     }
 
     async function bootstrap() {
+        monterDevise();
         brancherFormulaire();
         majPrix();
+        majDevises();
         rendreApercu();
         $("crm-back")?.addEventListener("click", function () {
             if (window.history.length > 1) window.history.back();

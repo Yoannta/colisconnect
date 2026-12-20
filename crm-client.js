@@ -17,11 +17,19 @@
             .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
+    function symboleDevise(code) {
+        var c = String(code || "CAD").toUpperCase();
+        if (window.CCDevise && typeof window.CCDevise.symbol === "function") return window.CCDevise.symbol(c);
+        if (window.CCCommon && typeof window.CCCommon.currencySymbol === "function") return window.CCCommon.currencySymbol(c);
+        return c;
+    }
+
     function textePrix(s) {
         if (s.prix === null || s.prix === undefined || s.prix === "") return "Prix non renseigné";
         var n = Number(s.prix);
         var montant = Number.isFinite(n) ? String(n).replace(".", ",") : String(s.prix);
-        return montant + " " + (s.unite_prix === "CBM" ? "CA$ / CBM" : "CA$ / kg");
+        var unite = s.unite_prix === "CBM" ? " / CBM" : " / kg";
+        return montant + " " + symboleDevise(s.devise) + unite;
     }
 
     function texteDuree(s) {
