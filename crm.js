@@ -227,6 +227,28 @@
         p.hidden = !message;
     }
 
+    function afficherErreurNom(message) {
+        var p = $("crm-nom-erreur");
+        if (!p) return;
+        p.textContent = message || "";
+        p.hidden = !message;
+    }
+
+    function afficherErreurPrix(message) {
+        var p = $("crm-prix-erreur");
+        if (!p) return;
+        p.textContent = message || "";
+        p.hidden = !message;
+    }
+
+    function marquerPrixInvalide(invalide) {
+        var input = $("crm-prix");
+        if (!input) return;
+        input.classList.toggle("crm-invalid", !!invalide);
+        var boite = input.closest(".crm-inp");
+        if (boite) boite.classList.toggle("crm-invalid", !!invalide);
+    }
+
     /* ---------- Devise : selecteur partage CCDevise (meme que les offres) ---------- */
     function monterDevise() {
         var host = $("crm-devise-selector");
@@ -238,7 +260,10 @@
             popId: "crm-devise-pop",
             placeholder: "Monnaie",
             keepEmpty: true,
-            onChange: function () { afficherErreur(""); }
+            onChange: function () {
+                afficherErreurPrix("");
+                marquerPrixInvalide(false);
+            }
         });
     }
 
@@ -300,8 +325,12 @@
                 e.removeAttribute("title");
             }
         });
+        $("crm-nom")?.classList.remove("crm-invalid");
         afficherErreur("");
         afficherErreurSuivi("");
+        afficherErreurNom("");
+        afficherErreurPrix("");
+        marquerPrixInvalide(false);
         refReset();
         if (devisePicker) devisePicker.set("");
         majDevises();
@@ -586,6 +615,19 @@
         if (!utilisateur || !window.ccSupabase) return;
         afficherErreur("");
         afficherErreurSuivi("");
+        afficherErreurNom("");
+        afficherErreurPrix("");
+        var champNom = $("crm-nom");
+        var nomService = String(champNom && champNom.value || "").trim();
+        if (champNom) champNom.classList.remove("crm-invalid");
+        if (!nomService) {
+            if (champNom) {
+                champNom.classList.add("crm-invalid");
+                champNom.focus();
+            }
+            afficherErreurNom("Le nom du service est obligatoire.");
+            return;
+        }
 
         // Suivi de colis obligatoire : un service exige un pays de depart ET un
         // pays d'arrivee valides (les memes que la liste officielle des pays).
@@ -620,9 +662,20 @@
         rendreApercu();
 
         var montant = nombreOuNull($("crm-prix") && $("crm-prix").value);
+        marquerPrixInvalide(false);
+        if (montant === null || montant < 0) {
+            var labPrix = String(($("crm-prix-lab") && $("crm-prix-lab").textContent) || "Prix par kilo").trim();
+            afficherErreurPrix(montant === null
+                ? "Le " + labPrix.charAt(0).toLowerCase() + labPrix.slice(1) + " est obligatoire."
+                : "Le prix doit être supérieur ou égal à 0.");
+            marquerPrixInvalide(true);
+            $("crm-prix")?.focus();
+            return;
+        }
         var devise = String((devisePicker && devisePicker.get()) || ($("crm-devise") && $("crm-devise").value) || "").toUpperCase();
-        if (montant !== null && !devise) {
-            afficherErreur("Choisissez votre monnaie.");
+        if (!devise) {
+            afficherErreurPrix("Choisissez votre monnaie.");
+            marquerPrixInvalide(true);
             $("crm-devise-btn")?.focus();
             return;
         }
@@ -630,7 +683,7 @@
         var bouton = $("crm-enregistrer");
         if (bouton) bouton.disabled = true;
         var donnees = {
-            nom: String($("crm-nom") && $("crm-nom").value || "").trim(),
+            nom: nomService,
             transport: etat.transport === "bateau" ? "bateau" : "avion",
             duree_jours: nombreOuNull($("crm-duree") && $("crm-duree").value),
             depart_pays: depart,
@@ -731,6 +784,8 @@
                 if (!r.checked) return;
                 etat.transport = r.value;
                 majPrix();
+                afficherErreurPrix("");
+                marquerPrixInvalide(false);
                 rendreApercu();
             });
         });
@@ -753,7 +808,15 @@
                 window.setTimeout(function () { rendreApercu(); majDevises(); }, 0);
             });
         });
-        $("crm-prix")?.addEventListener("input", function () { afficherErreur(""); });
+        $("crm-nom")?.addEventListener("input", function () {
+            this.classList.remove("crm-invalid");
+            afficherErreurNom("");
+        });
+        $("crm-prix")?.addEventListener("input", function () {
+            marquerPrixInvalide(false);
+            afficherErreurPrix("");
+            afficherErreur("");
+        });
 
         $("crm-tk")?.addEventListener("scroll", majFleche);
         window.addEventListener("resize", majFleche);

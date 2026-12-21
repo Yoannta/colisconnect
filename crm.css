@@ -50,7 +50,7 @@ body.crm-page *::after { box-sizing: border-box; }
 
 body.crm-page [hidden] { display: none !important; }
 
-body.crm-page button {
+.crm-page :where(button) {
     font: inherit;
     color: inherit;
     background: none;
@@ -210,14 +210,27 @@ body.crm-page .crm-empty {
    bord blanc translucide, radius 24, ombres + images planete/skyline) afin que
    les services ressemblent aux cartes d'offres / demandes du site. Les jetons
    du CRM restent ambres (aucun vert). */
-body.crm-page .crm-services-list {
+.crm-services-list {
     margin-top: 12px;
     display: flex;
     flex-direction: column;
     gap: 10px;
 }
 
-body.crm-page .crm-svc {
+/* La carte de service sert aussi sur le profil cargo (hors body.crm-page) :
+   elle porte ses propres jetons et reinitialise ce qu'elle contient. */
+.crm-svc {
+    --crm-surface: #0B0C0E;
+    --crm-field-border: #7A6E5A;
+    --crm-text: #F2ECE1;
+    --crm-soft: #B1ADA6;
+    --crm-muted: #B0A795;
+    --crm-amber: #FFB347;
+    --crm-amber-end: #D99A0E;
+    --crm-amber-soft: rgba(255, 179, 71, 0.12);
+    --crm-on-amber: #050709;
+    --crm-danger: #FF7D7D;
+    box-sizing: border-box;
     position: relative;
     overflow: hidden;
     display: flex;
@@ -235,13 +248,41 @@ body.crm-page .crm-svc {
     transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
-body.crm-page .crm-svc.crm-svc-open,
-body.crm-page .crm-svc:focus-within {
+.crm-svc *,
+.crm-svc *::before,
+.crm-svc *::after { box-sizing: border-box; }
+
+.crm-svc [hidden] { display: none !important; }
+
+.crm-svc :where(button) {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.crm-svc :focus-visible {
+    outline: 2px solid var(--crm-amber);
+    outline-offset: 2px;
+}
+
+.crm-svc svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+
+.crm-svc.crm-svc-open,
+.crm-svc:focus-within {
     border-color: rgba(212, 163, 69, 0.35);
     box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(212, 163, 69, 0.08);
 }
 
-body.crm-page .crm-svc-planet {
+.crm-svc-planet {
     position: absolute;
     right: -8px;
     top: 18px;
@@ -251,7 +292,7 @@ body.crm-page .crm-svc-planet {
     opacity: 0.9;
 }
 
-body.crm-page .crm-svc-skyline {
+.crm-svc-skyline {
     position: absolute;
     left: 0;
     right: 0;
@@ -265,20 +306,20 @@ body.crm-page .crm-svc-skyline {
     z-index: 1;
 }
 
-body.crm-page .crm-svc-r1,
-body.crm-page .crm-svc-route,
-body.crm-page .crm-svc-chips,
-body.crm-page .crm-svc-prev,
-body.crm-page .crm-svc-actions { position: relative; z-index: 2; }
+.crm-svc-r1,
+.crm-svc-route,
+.crm-svc-chips,
+.crm-svc-prev,
+.crm-svc-actions { position: relative; z-index: 2; }
 
-body.crm-page .crm-svc-r1 {
+.crm-svc-r1 {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
 }
 
-body.crm-page .crm-svc-ic {
+.crm-svc-ic {
     width: 42px;
     height: 42px;
     border-radius: 50%;
@@ -291,10 +332,10 @@ body.crm-page .crm-svc-ic {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 14px rgba(0, 0, 0, 0.22);
 }
 
-body.crm-page .crm-svc-ic svg { width: 20px; height: 20px; }
-body.crm-page .crm-svc-sx { flex: 1; min-width: 0; }
+.crm-svc-ic svg { width: 20px; height: 20px; }
+.crm-svc-sx { flex: 1; min-width: 0; }
 
-body.crm-page .crm-svc-nm {
+.crm-svc-nm {
     font-size: 16px;
     font-weight: 700;
     line-height: 1.15;
@@ -302,26 +343,26 @@ body.crm-page .crm-svc-nm {
     color: #fffaf2;
 }
 
-body.crm-page .crm-svc-nm.crm-svc-vide {
+.crm-svc-nm.crm-svc-vide {
     color: #a9a49d;
     font-style: italic;
     font-weight: 400;
 }
 
-body.crm-page .crm-svc-sub {
+.crm-svc-sub {
     margin-top: 2px;
     font-size: 13px;
     line-height: 1.25;
     color: #a9a49d;
 }
 
-body.crm-page .crm-svc-prix {
+.crm-svc-prix {
     margin-left: auto;
     text-align: right;
     flex-shrink: 0;
 }
 
-body.crm-page .crm-svc-prix b {
+.crm-svc-prix b {
     display: block;
     font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
     font-size: 20px;
@@ -330,7 +371,7 @@ body.crm-page .crm-svc-prix b {
     color: var(--crm-amber);
 }
 
-body.crm-page .crm-svc-prix small {
+.crm-svc-prix small {
     display: block;
     margin-top: 2px;
     font-size: 12px;
@@ -339,7 +380,7 @@ body.crm-page .crm-svc-prix small {
     white-space: nowrap;
 }
 
-body.crm-page .crm-svc-route {
+.crm-svc-route {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -350,16 +391,16 @@ body.crm-page .crm-svc-route {
     color: #fffaf2;
 }
 
-body.crm-page .crm-svc-route svg { width: 16px; height: 16px; color: #d29a22; }
+.crm-svc-route svg { width: 16px; height: 16px; color: #d29a22; }
 
-body.crm-page .crm-svc-chips {
+.crm-svc-chips {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
 }
 
-body.crm-page .crm-svc-chip {
+.crm-svc-chip {
     min-height: 36px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 18px;
@@ -373,25 +414,25 @@ body.crm-page .crm-svc-chip {
     background: rgba(255, 255, 255, 0.03);
 }
 
-body.crm-page .crm-svc-chip svg { width: 16px; height: 16px; color: #a9a49d; }
-body.crm-page button.crm-svc-chip { cursor: pointer; }
-body.crm-page button.crm-svc-chip:hover { border-color: rgba(255, 179, 71, 0.45); }
+.crm-svc-chip svg { width: 16px; height: 16px; color: #a9a49d; }
+button.crm-svc-chip { cursor: pointer; }
+button.crm-svc-chip:hover { border-color: rgba(255, 179, 71, 0.45); }
 
-body.crm-page button.crm-svc-chip[aria-expanded="true"] {
+button.crm-svc-chip[aria-expanded="true"] {
     border-color: var(--crm-amber);
     color: var(--crm-amber);
     background: var(--crm-amber-soft);
 }
 
-body.crm-page button.crm-svc-chip[aria-expanded="true"] svg { color: var(--crm-amber); }
+button.crm-svc-chip[aria-expanded="true"] svg { color: var(--crm-amber); }
 
-body.crm-page .crm-svc-prev {
+.crm-svc-prev {
     padding-top: 12px;
     margin-top: -2px;
     border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
 
-body.crm-page .crm-svc-actions {
+.crm-svc-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
@@ -399,7 +440,7 @@ body.crm-page .crm-svc-actions {
     border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
 
-body.crm-page .crm-svc-btn {
+.crm-svc-btn {
     min-height: 44px;
     border-radius: 12px;
     display: flex;
@@ -412,23 +453,49 @@ body.crm-page .crm-svc-btn {
     transition: background 150ms ease, border-color 150ms ease;
 }
 
-body.crm-page .crm-svc-btn svg { width: 16px; height: 16px; }
+.crm-svc-btn svg { width: 16px; height: 16px; }
 
-body.crm-page .crm-svc-edit {
+.crm-svc-edit {
     border: 1px solid rgba(255, 179, 71, 0.55);
     color: var(--crm-amber);
     background: rgba(255, 179, 71, 0.04);
 }
 
-body.crm-page .crm-svc-edit:hover { background: var(--crm-amber-soft); }
+.crm-svc-edit:hover { background: var(--crm-amber-soft); }
 
-body.crm-page .crm-svc-del {
+.crm-svc-del {
     border: 1px solid rgba(255, 125, 125, 0.45);
     color: var(--crm-danger);
     background: rgba(255, 125, 125, 0.03);
 }
 
-body.crm-page .crm-svc-del:hover { background: rgba(255, 125, 125, 0.10); }
+.crm-svc-del:hover { background: rgba(255, 125, 125, 0.10); }
+
+/* Profil public : un seul bouton Contacter, plein, aux couleurs du site. */
+.crm-svc-actions-contact {
+    grid-template-columns: 1fr;
+}
+
+.crm-svc-contact {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid rgba(255, 179, 71, 0.55);
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--crm-amber), var(--crm-amber-end));
+    color: var(--crm-on-amber);
+    font-weight: 700;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.30);
+}
+
+.crm-svc-contact:hover { filter: brightness(1.05); }
+.crm-svc-contact:active { transform: translateY(1px); }
+.crm-svc-contact svg { width: 16px; height: 16px; stroke-width: 2.2; }
+.crm-svc-contact:disabled {
+    opacity: 0.45;
+    cursor: default;
+    filter: none;
+    box-shadow: none;
+}
 
 body.crm-page .crm-error {
     margin: 8px 0 0;
@@ -475,6 +542,11 @@ body.crm-page .crm-inp {
     align-items: center;
     color: var(--crm-text);
     min-width: 0;
+}
+
+body.crm-page .crm-inp.crm-invalid {
+    border-color: var(--crm-danger);
+    box-shadow: 0 0 0 3px rgba(255, 125, 125, 0.16);
 }
 
 body.crm-page .crm-inp:focus-within {
@@ -899,14 +971,14 @@ body.crm-page .crm-cap {
     line-height: 1.25;
 }
 
-body.crm-page .crm-pw {
+.crm-pw {
     display: flex;
     align-items: flex-start;
     gap: 6px;
     min-width: 0;
 }
 
-body.crm-page .crm-tk {
+.crm-tk {
     display: flex;
     flex: 1;
     min-width: 0;
@@ -916,9 +988,9 @@ body.crm-page .crm-tk {
     -webkit-overflow-scrolling: touch;
 }
 
-body.crm-page .crm-tk::-webkit-scrollbar { display: none; }
+.crm-tk::-webkit-scrollbar { display: none; }
 
-body.crm-page .crm-st {
+.crm-st {
     /* 4 points = 4 x 25 % : tout tient dans la largeur ; des le 5e point,
        la rangee depasse et defile horizontalement (fleche a droite). */
     flex: 1 0 25%;
@@ -930,7 +1002,7 @@ body.crm-page .crm-st {
     min-width: 72px;
 }
 
-body.crm-page .crm-st + .crm-st::before {
+.crm-st + .crm-st::before {
     content: "";
     position: absolute;
     top: 11px;
@@ -940,7 +1012,7 @@ body.crm-page .crm-st + .crm-st::before {
     background: var(--crm-field-border);
 }
 
-body.crm-page .crm-ic {
+.crm-ic {
     width: 24px;
     height: 24px;
     border-radius: 50%;
@@ -953,9 +1025,9 @@ body.crm-page .crm-ic {
     z-index: 1;
 }
 
-body.crm-page .crm-ic svg { width: 14px; height: 14px; }
+.crm-ic svg { width: 14px; height: 14px; }
 
-body.crm-page .crm-dt {
+.crm-dt {
     width: 12px;
     height: 12px;
     margin-top: 6px;
@@ -967,9 +1039,9 @@ body.crm-page .crm-dt {
     box-sizing: border-box;
 }
 
-body.crm-page .crm-dt.crm-en { background: var(--crm-amber); border-color: var(--crm-amber); }
+.crm-dt.crm-en { background: var(--crm-amber); border-color: var(--crm-amber); }
 
-body.crm-page .crm-tl {
+.crm-tl {
     margin-top: 6px;
     font-size: 12px;
     line-height: 1.25;
@@ -979,9 +1051,9 @@ body.crm-page .crm-tl {
     overflow-wrap: anywhere;
 }
 
-body.crm-page .crm-tl.crm-vide { color: var(--crm-muted); }
+.crm-tl.crm-vide { color: var(--crm-muted); }
 
-body.crm-page .crm-nx {
+.crm-nx {
     position: relative;
     width: 28px;
     height: 28px;
@@ -995,8 +1067,8 @@ body.crm-page .crm-nx {
     margin-top: -2px;
 }
 
-body.crm-page .crm-nx::after { content: ""; position: absolute; inset: -8px; }
-body.crm-page .crm-nx svg { width: 16px; height: 16px; }
+.crm-nx::after { content: ""; position: absolute; inset: -8px; }
+.crm-nx svg { width: 16px; height: 16px; }
 
 /* ---------- Fenetre Ajouter une escale (une seule fenetre, 3 vues) ---------- */
 body.crm-page .crm-pop {
@@ -1316,13 +1388,13 @@ body.crm-page .crm-ref-enr:hover { background: var(--crm-amber-soft); }
 body.crm-page .crm-ref-valider { margin-top: 0; border-radius: 24px; }
 
 /* Petites bulles des colis refuses sur la carte (plus petites que duree/escales) */
-body.crm-page .crm-svc-ref-bulles {
+.crm-svc-ref-bulles {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
 }
 
-body.crm-page .crm-svc-ref-bulle {
+.crm-svc-ref-bulle {
     min-height: 26px;
     display: inline-flex;
     align-items: center;

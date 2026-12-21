@@ -1,8 +1,9 @@
 /* ============================================================
    profil-voyageur.js — page profil d'un voyageur
-   Affiche : identité + statut de vérification, note moyenne,
-   toutes les notes reçues, puis SON voyage disponible (la carte
-   du site, à l'identique) et un bouton pour le contacter.
+   Affiche : identité + statut de vérification, note moyenne, puis
+   en accordéons fermés par défaut : toutes les notes reçues, ses
+   services (cargo), et SON voyage / ses offres (la carte du site,
+   à l'identique), enfin un bouton pour le contacter.
    ============================================================ */
 (function () {
   "use strict";
@@ -37,6 +38,18 @@
 
   function messageErreur(texte) {
     conteneur.innerHTML = '<div class="profil-vide">' + echap(texte) + "</div>";
+  }
+
+  /* Même accordéon que « Mes historiques » du dashboard : bouton replié par
+     défaut (aria-expanded=false) et corps masqué jusqu'au clic. */
+  function accordeon(idCorps, titre, contenu) {
+    return '<section class="profil-section profil-acc">' +
+      '<h2 class="profil-acc-titre"><button class="cc-acc-toggle" type="button" data-profil-acc-toggle aria-expanded="false" aria-controls="' + idCorps + '">' +
+      '<span class="cc-acc-title">' + echap(titre) + "</span>" +
+      '<svg class="cc-acc-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
+      "</button></h2>" +
+      '<div class="cc-acc-body" id="' + idCorps + '" hidden>' + contenu + "</div>" +
+      "</section>";
   }
 
   function badgeVerifie(profil) {
@@ -172,6 +185,17 @@
     // --- nature du profil : les cargos publient plusieurs offres ---
     const estCargo = /cargo/i.test(String(profil.profile_type || profil.role || ""));
 
+    // --- ses services (cargo) : même lecture publique que la page client ---
+    let servicesCargo = [];
+    if (estCargo && !demo) {
+      try {
+        const { data, error } = await sb.rpc("cc_crm_services_public", { p_cargo: id });
+        if (error) throw error;
+        const paquet = Array.isArray(data) ? data[0] : data;
+        servicesCargo = paquet && Array.isArray(paquet.services) ? paquet.services : [];
+      } catch (e) { servicesCargo = []; }
+    }
+
     // --- en-tête ---
     const nom = profil.full_name || "Voyageur";
     const photo = profil.profile_photo ? echap(profil.profile_photo) : "";
@@ -198,10 +222,10 @@
         "</section>";
     }
 
-    // --- toutes les notes ---
-    html += '<section class="profil-section"><h2>Toutes les notes</h2>';
+    // --- toutes les notes (accordéon fermé par défaut) ---
+    let corpsNotes = "";
     if (avis.length) {
-      html += '<div class="profil-avis">' + avis.map((a) =>
+      corpsNotes = '<div class="profil-avis">' + avis.map((a) =>
         '<article class="profil-avis-item">' +
         '<div class="profil-avis-tete">' +
         '<span class="profil-avis-auteur">' + echap(a.reviewer_name || "Client") + "</span>" +
@@ -211,14 +235,21 @@
         (a.comment ? '<p class="profil-avis-texte">' + echap(a.comment) + "</p>" : "") +
         "</article>").join("") + "</div>";
     } else {
-      html += '<div class="profil-vide">Aucun avis détaillé pour le moment.</div>';
+      corpsNotes = '<div class="profil-vide">Aucun avis détaillé pour le moment.</div>';
     }
-    html += "</section>";
+    html += accordeon("profil-notes-corps", "Toutes les notes", corpsNotes);
 
-    // --- offres : UNE carte pour un voyageur, TOUTES pour un cargo ---
+    // --- services du cargo : entre les notes et les offres (accordéon fermé) ---
+    if (estCargo) {
+      const corpsServices = servicesCargo.length
+        ? '<div class="profil-services crm-services-list" id="profil-services-liste"></div>'
+        : '<div class="profil-vide">Ce cargo n\'a aucun service pour le moment.</div>';
+      html += accordeon("profil-services-corps", "Ses services", corpsServices);
+    }
+
+    // --- offres : UNE carte pour un voyageur, TOUTES pour un cargo (accordéon fermé) ---
     const listeCartes = estCargo ? offres : (voyage ? [voyage] : []);
-    html += '<section class="profil-section"><h2>' +
-      (estCargo ? "Ses offres" : "Voyage disponible") + "</h2>";
+    let corpsOffres = "";
     if (listeCartes.length) {
       const cartes = listeCartes.map((o) => {
         const offreCarte = Object.assign({}, o, {
@@ -238,16 +269,16 @@
             })
           : "";
       }).join("");
-      html += '<div class="cards-list">' + cartes + "</div>";
+      corpsOffres = '<div class="cards-list">' + cartes + "</div>";
     } else {
-      html += '<div class="profil-vide">' +
+      corpsOffres = '<div class="profil-vide">' +
         (estCargo ? "Ce cargo n\'a aucune offre en ligne pour le moment."
                   : "Ce voyageur n\'a pas de voyage disponible pour le moment.") + "</div>";
     }
-    html += "</section>";
+    html += accordeon("profil-offres-corps", estCargo ? "Ses offres" : "Voyage disponible", corpsOffres);
 
-    // --- ses demandes de trajet : MEMES cartes que la page de recherche ---
-    html += '<section class="profil-section"><h2>Ses demandes</h2>';
+    // --- ses demandes de trajet : MEMES cartes que la page de recherche (accordéon fermé) ---
+    let corpsDemandes = "";
     if (demandes.length) {
       const composant = window.CCResultsCard;
       if (composant && typeof composant.demand === "function") {
@@ -274,14 +305,14 @@
             return composant.demand(enrichie, { currency: devise, userId: moi });
           } catch (e) { return ""; }
         }).join("");
-        html += '<div class="profil-demandes cc-card-grid cc-card-grid--inner cards-list cards-list--cc3">' + cartes + "</div>";
+        corpsDemandes = '<div class="profil-demandes cc-card-grid cc-card-grid--inner cards-list cards-list--cc3">' + cartes + "</div>";
       } else {
-        html += '<div class="profil-vide">Impossible d\'afficher les demandes pour le moment.</div>';
+        corpsDemandes = '<div class="profil-vide">Impossible d\'afficher les demandes pour le moment.</div>';
       }
     } else {
-      html += '<div class="profil-vide">Aucune demande en cours pour le moment.</div>';
+      corpsDemandes = '<div class="profil-vide">Aucune demande en cours pour le moment.</div>';
     }
-    html += "</section>";
+    html += accordeon("profil-demandes-corps", "Ses demandes", corpsDemandes);
 
     // --- bouton du bas : contacter le voyageur ---
     const idOffre = voyage ? echap(voyage.id) : "";
@@ -291,6 +322,30 @@
       (voyage ? (estCargo ? "Contacter le cargo" : "Contacter le voyageur") : (estCargo ? "Aucune offre disponible" : "Aucun voyage disponible")) + "</button>";
 
     conteneur.innerHTML = html;
+
+    // --- cartes de services du cargo : même carte que le CRM, sans actions ---
+    const listeServices = document.getElementById("profil-services-liste");
+    if (listeServices) {
+      if (window.CCCRarte && typeof window.CCCRarte.creer === "function") {
+        servicesCargo.forEach((s) => listeServices.appendChild(window.CCCRarte.creer(s, {
+          onContact: function () { ouvrirDiscussion(voyage ? voyage.id : ""); },
+          contactDisabled: !voyage
+        })));
+      } else {
+        listeServices.innerHTML = '<div class="profil-vide">Impossible d\'afficher les services pour le moment.</div>';
+      }
+    }
+
+    // --- accordéons du profil : fermés par défaut, ouverts / fermés au clic ---
+    conteneur.querySelectorAll("[data-profil-acc-toggle]").forEach(function (bouton) {
+      bouton.addEventListener("click", function () {
+        const corps = document.getElementById(bouton.getAttribute("aria-controls") || "");
+        if (!corps) return;
+        const ouvert = bouton.getAttribute("aria-expanded") !== "true";
+        bouton.setAttribute("aria-expanded", String(ouvert));
+        corps.hidden = !ouvert;
+      });
+    });
 
     // --- depliant « Voir tous les colis » des cartes de demande ---
     conteneur.addEventListener("click", function (ev) {

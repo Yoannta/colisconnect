@@ -20,6 +20,7 @@
         up: '<path d="m18 15-6-6-6 6"/>',
         pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
         trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+        chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
         arrowR: '<path d="M5 12h14M12 5l7 7-7 7"/>',
         left: '<path d="m15 18-6-6 6-6"/>',
         right: '<path d="m9 18 6-6-6-6"/>'
@@ -278,6 +279,24 @@
             actions.appendChild(modifier);
             actions.appendChild(supprimer);
             article.appendChild(actions);
+        }
+
+        // Bouton Contacter (profil public) : ouvre la discussion avec le cargo.
+        if (typeof o.onContact === "function") {
+            var barreContact = el("div", "crm-svc-actions crm-svc-actions-contact");
+            var contacter = el("button", "crm-svc-btn crm-svc-contact");
+            contacter.type = "button";
+            contacter.appendChild(icone("chat"));
+            contacter.appendChild(document.createTextNode("Contacter"));
+            contacter.setAttribute("aria-label", "Contacter le cargo au sujet du service " + (s.nom || ""));
+            if (o.contactDisabled) {
+                contacter.disabled = true;
+                contacter.setAttribute("aria-disabled", "true");
+            } else {
+                contacter.addEventListener("click", function () { o.onContact(s); });
+            }
+            barreContact.appendChild(contacter);
+            article.appendChild(barreContact);
         }
         return article;
     }

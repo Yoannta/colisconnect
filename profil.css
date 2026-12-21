@@ -124,6 +124,65 @@
   align-items: center;
   gap: 8px;
 }
+
+/* --- accordéons du profil : même modèle que « Mes historiques » (dashboard) --- */
+.profil-acc-titre {
+  margin: 0 !important;
+  display: block !important;
+}
+.profil-page .cc-acc-toggle {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--cc-border, rgba(255,255,255,.14));
+  border-radius: var(--cc-radius-md, 12px);
+  background: var(--cc-surface-1, rgba(255,255,255,.05));
+  color: var(--cc-text, inherit);
+  font-family: var(--cc-font, inherit);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms var(--cc-ease, ease), border-color 120ms var(--cc-ease, ease);
+}
+.profil-page .cc-acc-toggle:hover {
+  background: var(--cc-surface-2, rgba(255,255,255,.09));
+}
+.profil-page .cc-acc-toggle[aria-expanded="true"] {
+  border-color: var(--cc-border-strong, #BB8437);
+}
+.profil-page .cc-acc-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profil-page .cc-acc-chevron {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 200ms var(--cc-ease, ease);
+}
+.profil-page .cc-acc-toggle[aria-expanded="true"] .cc-acc-chevron {
+  transform: rotate(180deg);
+}
+.profil-page .cc-acc-body {
+  margin-top: 12px;
+  min-width: 0;
+}
+.profil-page .cc-acc-body[hidden] { display: none; }
+
+/* Les cartes de services du profil commencent directement dans le corps. */
+.profil-services.crm-services-list { margin-top: 0; }
 .profil-vide {
   font-size: 14px;
   opacity: .65;
@@ -219,6 +278,8 @@
 
   .profil-section { margin-top: 18px; }
   .profil-section h2 { font-size: 15px; }
+  .profil-page .cc-acc-toggle { min-height: 44px; padding: 0 12px; font-size: 15px; }
+  .profil-page .cc-acc-title { white-space: normal; }
 
   /* la carte du voyage : pleine largeur sur telephone */
   .profil-section .cards-list { margin: 0; }
@@ -239,6 +300,8 @@
 /* Meme regle via la classe de mode (le site bascule des 800 px, UA mobile inclus) */
 .mobile-mode .profil-page { padding: 10px 10px 96px; }
 .mobile-mode .profil-contacter-bas { position: sticky; bottom: 10px; z-index: 5; }
+.mobile-mode .profil-page .cc-acc-toggle { min-height: 44px; padding: 0 12px; font-size: 15px; }
+.mobile-mode .profil-page .cc-acc-title { white-space: normal; }
 
 @media (max-width: 380px) {
   .profil-avatar { width: 78px; height: 78px; font-size: 25px; }
