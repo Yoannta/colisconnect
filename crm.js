@@ -18,6 +18,162 @@
     var devisePicker = null;
     var edition = null;
     var aSupprimer = null;
+    var refuses = [];
+    var REFUSES_DEFAUT = ["Documents", "Électronique", "Vêtements", "Nourriture", "Cosmétiques", "Médicaments", "Autres"];
+
+    /* ---------- Types de colis refuses : memes regles que le formulaire des offres ---------- */
+    function refSyncTexte() {
+        var t = $("crm-ref-texte");
+        if (t) t.textContent = refuses.length ? refuses.join(", ") : "Choisir les types refusés";
+    }
+
+    function refAjouterBoutonRetirer(card, value) {
+        if (!card || card.querySelector(".crm-ref-remove")) return;
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "crm-ref-remove";
+        btn.setAttribute("aria-label", "Supprimer le type " + value);
+        btn.title = "Supprimer ce type";
+        btn.textContent = "×";
+        card.appendChild(btn);
+    }
+
+    function refCreerCarte(value, avecCroix) {
+        var card = el("div", "crm-ref-opt");
+        card.setAttribute("data-value", value);
+        card.setAttribute("role", "checkbox");
+        card.setAttribute("aria-checked", "false");
+        card.setAttribute("tabindex", "0");
+        var cercle = el("span", "crm-ref-cercle");
+        cercle.setAttribute("aria-hidden", "true");
+        card.appendChild(cercle);
+        card.appendChild(el("span", "crm-ref-txt", value));
+        if (avecCroix) refAjouterBoutonRetirer(card, value);
+        return card;
+    }
+
+    function refToggle(card) {
+        if (!card) return;
+        var value = card.getAttribute("data-value");
+        card.classList.toggle("selected");
+        var actif = card.classList.contains("selected");
+        card.setAttribute("aria-checked", actif ? "true" : "false");
+        if (actif) {
+            if (!refuses.includes(value)) refuses.push(value);
+        } else {
+            var i = refuses.indexOf(value);
+            if (i >= 0) refuses.splice(i, 1);
+        }
+        refSyncTexte();
+    }
+
+    function refRetirer(card) {
+        if (!card) return;
+        var value = String(card.getAttribute("data-value") || "");
+        var i = refuses.indexOf(value);
+        if (i >= 0) refuses.splice(i, 1);
+        card.remove();
+        refSyncTexte();
+    }
+
+    function refReset() {
+        var grid = $("crm-ref-grid");
+        if (grid) {
+            Array.from(grid.querySelectorAll(".crm-ref-opt")).forEach(function (c) {
+                var valeur = String(c.getAttribute("data-value") || "");
+                if (REFUSES_DEFAUT.indexOf(valeur) === -1) c.remove();
+                else {
+                    c.classList.remove("selected");
+                    c.setAttribute("aria-checked", "false");
+                }
+            });
+        }
+        refuses.length = 0;
+        refSyncTexte();
+        var groupe = $("crm-ref-ajout-groupe");
+        if (groupe) groupe.hidden = true;
+        var input = $("crm-ref-nouveau");
+        if (input) input.value = "";
+        var dlg = $("crm-ref");
+        if (dlg && dlg.open) dlg.close();
+    }
+
+    function refListe(liste) {
+        if (Array.isArray(liste)) return liste;
+        if (typeof liste === "string" && liste.trim()) {
+            try {
+                var parse = JSON.parse(liste);
+                if (Array.isArray(parse)) return parse;
+            } catch (_e) { /* ancienne chaine separee par virgules */ }
+            return liste.split(",");
+        }
+        return [];
+    }
+
+    function refCharger(liste) {
+        var grid = $("crm-ref-grid");
+        if (!grid) return;
+        refReset();
+        refListe(liste).forEach(function (value) {
+            var clean = String(value == null ? "" : value).trim();
+            if (!clean) return;
+            var card = Array.from(grid.querySelectorAll(".crm-ref-opt"))
+                .find(function (c) { return String(c.getAttribute("data-value") || "") === clean; });
+            if (!card) {
+                card = refCreerCarte(clean, true);
+                grid.appendChild(card);
+            }
+            card.classList.add("selected");
+            card.setAttribute("aria-checked", "true");
+            if (!refuses.includes(clean)) refuses.push(clean);
+        });
+        refSyncTexte();
+    }
+
+    function refEnregistrerPersonnalise() {
+        var input = $("crm-ref-nouveau");
+        var grid = $("crm-ref-grid");
+        if (!input || !grid) return;
+        // Comme sur les offres : la virgule est le separateur enregistre, on la
+        // remplace par une espace ; un type deja present est simplement coche.
+        var val = String(input.value || "")
+            .replace(/[,\r\n]+/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+        if (!val) return;
+        var existante = Array.from(grid.querySelectorAll(".crm-ref-opt"))
+            .find(function (c) { return String(c.getAttribute("data-value") || "").trim().toLowerCase() === val.toLowerCase(); });
+        if (existante) {
+            existante.classList.add("selected");
+            existante.setAttribute("aria-checked", "true");
+            var valeur = String(existante.getAttribute("data-value") || val);
+            if (!refuses.includes(valeur)) refuses.push(valeur);
+        } else {
+            var card = refCreerCarte(val, true);
+            card.classList.add("selected");
+            card.setAttribute("aria-checked", "true");
+            grid.appendChild(card);
+            refuses.push(val);
+        }
+        input.value = "";
+        var groupe = $("crm-ref-ajout-groupe");
+        if (groupe) groupe.hidden = true;
+        refSyncTexte();
+    }
+
+    function ouvrirRefuses() {
+        var dlg = $("crm-ref");
+        if (!dlg) return;
+        $("crm-ref-ouvrir")?.setAttribute("aria-expanded", "true");
+        refSyncTexte();
+        dlg.showModal();
+        $("crm-ref-fermer")?.focus();
+    }
+
+    function fermerRefuses() {
+        var dlg = $("crm-ref");
+        if (dlg && dlg.open) dlg.close();
+    }
 
     function icone(nom) {
         var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -146,6 +302,7 @@
         });
         afficherErreur("");
         afficherErreurSuivi("");
+        refReset();
         if (devisePicker) devisePicker.set("");
         majDevises();
         rendreEscales();
@@ -344,7 +501,7 @@
         try {
             var rep = await window.ccSupabase
                 .from("crm_services")
-                .select("id, nom, transport, duree_jours, depart_pays, escales, arrivee_pays, prix, devise, unite_prix, created_at")
+                .select("id, nom, transport, duree_jours, depart_pays, escales, arrivee_pays, prix, devise, unite_prix, colis_refuses, created_at")
                 .eq("cargo_id", utilisateur.id)
                 .order("created_at", { ascending: true });
             if (rep.error) throw rep.error;
@@ -377,6 +534,7 @@
         rendreApercu();
         if (devisePicker) devisePicker.set(service.devise || "");
         majDevises();
+        refCharger(service.colis_refuses);
         dlg.showModal();
         majFleche();
         $("crm-nom")?.focus();
@@ -480,7 +638,8 @@
             arrivee_pays: arrivee,
             prix: montant,
             devise: devise || "CAD",
-            unite_prix: etat.transport === "avion" ? "kilo" : "CBM"
+            unite_prix: etat.transport === "avion" ? "kilo" : "CBM",
+            colis_refuses: refuses.slice()
         };
         try {
             var rep;
@@ -529,6 +688,43 @@
         });
         $("crm-conf-supprimer")?.addEventListener("click", supprimerService);
         conf?.addEventListener("close", function () { aSupprimer = null; });
+
+        // Types de colis refuses : declencheur, modale, options, ajout personnalise.
+        var refDlg = $("crm-ref");
+        $("crm-ref-ouvrir")?.addEventListener("click", ouvrirRefuses);
+        $("crm-ref-fermer")?.addEventListener("click", function () { fermerRefuses(); refSyncTexte(); });
+        $("crm-ref-valider")?.addEventListener("click", function () { fermerRefuses(); refSyncTexte(); });
+        refDlg?.addEventListener("close", function () {
+            $("crm-ref-ouvrir")?.setAttribute("aria-expanded", "false");
+            refSyncTexte();
+        });
+        refDlg?.addEventListener("click", function (e) {
+            if (e.target === refDlg) fermerRefuses();
+        });
+        $("crm-ref-grid")?.addEventListener("click", function (e) {
+            var btn = e.target.closest(".crm-ref-remove");
+            if (btn) { e.stopPropagation(); refRetirer(btn.closest(".crm-ref-opt")); return; }
+            var card = e.target.closest(".crm-ref-opt");
+            if (card) refToggle(card);
+        });
+        $("crm-ref-grid")?.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            if (e.target.closest(".crm-ref-remove")) return;
+            var card = e.target.closest(".crm-ref-opt");
+            if (!card) return;
+            e.preventDefault();
+            refToggle(card);
+        });
+        $("crm-ref-ajout-btn")?.addEventListener("click", function () {
+            var groupe = $("crm-ref-ajout-groupe");
+            if (!groupe) return;
+            groupe.hidden = !groupe.hidden;
+            if (!groupe.hidden) $("crm-ref-nouveau")?.focus();
+        });
+        $("crm-ref-enregistrer")?.addEventListener("click", refEnregistrerPersonnalise);
+        $("crm-ref-nouveau")?.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") { e.preventDefault(); refEnregistrerPersonnalise(); }
+        });
 
         document.querySelectorAll('input[name="crm-transport"]').forEach(function (r) {
             r.addEventListener("change", function () {

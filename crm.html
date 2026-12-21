@@ -11,14 +11,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=20261220a">
-    <link rel="stylesheet" href="crm.css?v=20261221b">
+    <link rel="stylesheet" href="crm.css?v=20261221c">
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="supabase-init.js?v=2"></script>
     <script defer src="responsive.js"></script>
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="devise.js?v=3"></script>
-    <script defer src="crm-carte.js?v=20261221b"></script>
-    <script defer src="crm.js?v=20261221b"></script>
+    <script defer src="crm-carte.js?v=20261221c"></script>
+    <script defer src="crm.js?v=20261221c"></script>
 </head>
 
 <body class="crm-page">
@@ -118,6 +118,18 @@
                 <input type="hidden" id="crm-devise" value="">
                 <p id="crm-prix-note" class="crm-note" hidden>CBM = mètre cube</p>
             </div>
+
+            <div>
+                <label class="crm-lab" for="crm-ref-ouvrir">Types de colis refusés <span class="crm-opt">(optionnel)</span></label>
+                <button type="button" class="refused-trigger crm-ref-trigger" id="crm-ref-ouvrir" aria-haspopup="dialog" aria-expanded="false" aria-controls="crm-ref">
+                    <span id="crm-ref-texte">Choisir les types refusés</span>
+                    <span class="refused-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"/>
+                        </svg>
+                    </span>
+                </button>
+            </div>
             <p id="crm-form-erreur" class="crm-error" role="alert" hidden></p>
         </form>
 
@@ -163,6 +175,54 @@
         <div class="crm-conf-actions">
             <button id="crm-conf-annuler" class="crm-ghost" type="button" autofocus>Annuler</button>
             <button id="crm-conf-supprimer" class="crm-primary crm-danger" type="button">Supprimer</button>
+        </div>
+    </dialog>
+
+    <!-- ============ MODALE TYPES DE COLIS REFUSES (meme liste et memes regles que les offres) ============ -->
+    <dialog id="crm-ref" class="crm-pop crm-ref-pop" aria-labelledby="crm-ref-titre">
+        <div class="crm-ref-boite">
+            <button type="button" class="crm-ref-fermer" id="crm-ref-fermer" aria-label="Fermer"><svg aria-hidden="true"><use href="#crm-i-x"/></svg></button>
+            <h2 class="crm-ref-titre" id="crm-ref-titre">
+                <span class="crm-ref-titre-ic" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+                    </svg>
+                </span>
+                Types de colis refusés
+            </h2>
+            <p class="crm-ref-sous">Les types cochés ne seront pas acceptés sur vos trajets.</p>
+            <div class="crm-ref-grid" id="crm-ref-grid">
+                <div class="crm-ref-opt" data-value="Documents" role="checkbox" aria-checked="false" tabindex="0">
+                    <span class="crm-ref-cercle" aria-hidden="true"></span><span class="crm-ref-txt">Documents</span>
+                </div>
+                <div class="crm-ref-opt" data-value="Électronique" role="checkbox" aria-checked="false" tabindex="0">
+                    <span class="crm-ref-cercle" aria-hidden="true"></span><span class="crm-ref-txt">Électronique</span>
+                </div>
+                <div class="crm-ref-opt" data-value="Vêtements" role="checkbox" aria-checked="false" tabindex="0">
+                    <span class="crm-ref-cercle" aria-hidden="true"></span><span class="crm-ref-txt">Vêtements</span>
+                </div>
+                <div class="crm-ref-opt" data-value="Nourriture" role="checkbox" aria-checked="false" tabindex="0">
+                    <span class="crm-ref-cercle" aria-hidden="true"></span><span class="crm-ref-txt">Nourriture</span>
+                </div>
+                <div class="crm-ref-opt" data-value="Cosmétiques" role="checkbox" aria-checked="false" tabindex="0">
+                    <span class="crm-ref-cercle" aria-hidden="true"></span><span class="crm-ref-txt">Cosmétiques</span>
+                </div>
+                <div class="crm-ref-opt" data-value="Médicaments" role="checkbox" aria-checked="false" tabindex="0">
+                    <span class="crm-ref-cercle" aria-hidden="true"></span><span class="crm-ref-txt">Médicaments</span>
+                </div>
+                <div class="crm-ref-opt" data-value="Autres" role="checkbox" aria-checked="false" tabindex="0">
+                    <span class="crm-ref-cercle" aria-hidden="true"></span><span class="crm-ref-txt">Autres</span>
+                </div>
+            </div>
+            <div class="crm-ref-ajout">
+                <button type="button" class="crm-ref-add" id="crm-ref-ajout-btn">+ Ajouter un type personnalisé</button>
+                <div class="crm-ref-ajout-groupe" id="crm-ref-ajout-groupe" hidden>
+                    <input type="text" class="crm-field" id="crm-ref-nouveau" placeholder="Entrer le nom du type..." autocomplete="off">
+                    <button type="button" class="crm-ref-enr" id="crm-ref-enregistrer">Enregistrer</button>
+                </div>
+            </div>
+            <button type="button" class="crm-primary crm-ref-valider" id="crm-ref-valider">Valider la sélection</button>
         </div>
     </dialog>
 </body>

@@ -169,7 +169,23 @@
 
         var escales = Array.isArray(s.escales) ? s.escales.filter(function (e) { return e && e.nom; }) : [];
 
-        // Ligne 3 : pastilles duree et escales.
+        // Colis refuses : tableau jsonb (ou ancienne chaine separee par virgules).
+        var refuses = [];
+        if (Array.isArray(s.colis_refuses)) refuses = s.colis_refuses;
+        else if (typeof s.colis_refuses === "string" && s.colis_refuses.trim()) {
+            try {
+                var parseRef = JSON.parse(s.colis_refuses);
+                if (Array.isArray(parseRef)) refuses = parseRef;
+                else refuses = s.colis_refuses.split(",");
+            } catch (_e) { refuses = s.colis_refuses.split(","); }
+        }
+        refuses = refuses.map(function (x) { return String(x == null ? "" : x).trim(); }).filter(Boolean);
+
+        // Ligne 3 : pastilles duree, escales puis colis refuses.
+        // Chaque pastille ouvre / ferme son propre panneau ; le panneau des
+        // colis refuses est TOUJOURS place apres celui des escales dans le DOM
+        // (donc en dessous quand les deux sont ouverts, et juste sous les
+        // pastilles quand les escales sont repliees).
         var chips = el("div", "crm-svc-chips");
         var duree = texteDuree(s);
         if (duree) {
@@ -179,14 +195,20 @@
             chips.appendChild(chipDuree);
         }
         var panneau = null;
+        var panneauRef = null;
+        var ouvertEsc = false;
+        var ouvertRef = false;
+        var majOuvert = function () {
+            article.classList.toggle("crm-svc-open", ouvertEsc || ouvertRef);
+        };
         if (escales.length) {
             var n = escales.length;
-            var boutonEsc = el("button", "crm-svc-chip crm-svc-more");
+            var boutonEsc = el("button", "crm-svc-chip crm-svc-more crm-svc-esc-chip");
             boutonEsc.type = "button";
             boutonEsc.setAttribute("aria-expanded", "false");
             boutonEsc.appendChild(document.createTextNode(n + (n > 1 ? " escales" : " escale")));
             boutonEsc.appendChild(icone("down"));
-            panneau = el("div", "crm-svc-prev");
+            panneau = el("div", "crm-svc-prev crm-svc-esc-prev");
             panneau.hidden = true;
             var etapes = [depart].concat(escales.map(function (e) { return e.nom; })).concat([arrivee]);
             var bandeau = creerBandeau(etapes, s.transport);
@@ -195,7 +217,8 @@
                 var ouvert = boutonEsc.getAttribute("aria-expanded") !== "true";
                 boutonEsc.setAttribute("aria-expanded", String(ouvert));
                 panneau.hidden = !ouvert;
-                article.classList.toggle("crm-svc-open", ouvert);
+                ouvertEsc = ouvert;
+                majOuvert();
                 boutonEsc.replaceChild(icone(ouvert ? "up" : "down"), boutonEsc.querySelector("svg"));
                 if (ouvert) {
                     bandeau.maj();
@@ -205,8 +228,33 @@
             });
             chips.appendChild(boutonEsc);
         }
+        if (refuses.length) {
+            var nr = refuses.length;
+            var boutonRef = el("button", "crm-svc-chip crm-svc-more crm-svc-ref-chip");
+            boutonRef.type = "button";
+            boutonRef.setAttribute("aria-expanded", "false");
+            boutonRef.appendChild(document.createTextNode(nr + (nr > 1 ? " colis refusés" : " colis refusé")));
+            boutonRef.appendChild(icone("down"));
+            panneauRef = el("div", "crm-svc-prev crm-svc-ref-prev");
+            panneauRef.hidden = true;
+            var bullesRef = el("div", "crm-svc-ref-bulles");
+            refuses.forEach(function (nom) {
+                bullesRef.appendChild(el("span", "crm-svc-ref-bulle", nom));
+            });
+            panneauRef.appendChild(bullesRef);
+            boutonRef.addEventListener("click", function () {
+                var ouvert = boutonRef.getAttribute("aria-expanded") !== "true";
+                boutonRef.setAttribute("aria-expanded", String(ouvert));
+                panneauRef.hidden = !ouvert;
+                ouvertRef = ouvert;
+                majOuvert();
+                boutonRef.replaceChild(icone(ouvert ? "up" : "down"), boutonRef.querySelector("svg"));
+            });
+            chips.appendChild(boutonRef);
+        }
         if (chips.children.length) article.appendChild(chips);
         if (panneau) article.appendChild(panneau);
+        if (panneauRef) article.appendChild(panneauRef);
 
         // Actions (page de gestion seulement, jamais sur la page client).
         if (o.actions) {
