@@ -1,0 +1,242 @@
+/* ============================================================
+   CRM cargo — carte de service partagee (gestion + page client)
+   Adaptee de la maquette crm-cargo-page (nom en haut, transport,
+   prix + devise, trajet, duree, pastille escales qui deplie
+   l'apercu, actions Modifier/Supprimer) avec le fond et les
+   couleurs de la carte officielle du site (.cc3-card) :
+   gradient sombre + halo ambre + images planete/skyline.
+   Les actions Modifier/Supprimer ne sont posees que si opts.actions.
+   ============================================================ */
+(function () {
+    "use strict";
+
+    if (window.CCCRarte) return;
+
+    var ICONES = {
+        plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+        ship: '<path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/><path d="M12 2v3"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        down: '<path d="m6 9 6 6 6-6"/>',
+        up: '<path d="m18 15-6-6-6 6"/>',
+        pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+        trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+        arrowR: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+        left: '<path d="m15 18-6-6 6-6"/>',
+        right: '<path d="m9 18 6-6-6-6"/>'
+    };
+
+    function icone(nom) {
+        var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        s.setAttribute("viewBox", "0 0 24 24");
+        s.setAttribute("aria-hidden", "true");
+        s.innerHTML = ICONES[nom] || "";
+        return s;
+    }
+
+    function el(tag, cls, txt) {
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (txt != null) e.textContent = txt;
+        return e;
+    }
+
+    function symboleDevise(code) {
+        var c = String(code || "CAD").toUpperCase();
+        if (window.CCDevise && typeof window.CCDevise.symbol === "function") return window.CCDevise.symbol(c);
+        if (window.CCCommon && typeof window.CCCommon.currencySymbol === "function") return window.CCCommon.currencySymbol(c);
+        return c;
+    }
+
+    function texteDuree(s) {
+        if (s.duree_jours === null || s.duree_jours === undefined || s.duree_jours === "") return "";
+        var n = Number(s.duree_jours);
+        return n + (n > 1 ? " jours" : " jour");
+    }
+
+    function infosPrix(s) {
+        if (s.prix === null || s.prix === undefined || s.prix === "") return null;
+        var n = Number(s.prix);
+        var montant = Number.isFinite(n) ? String(n).replace(".", ",") : String(s.prix);
+        var unite = s.unite_prix === "CBM" ? "CBM" : "kg";
+        return { montant: montant, detail: symboleDevise(s.devise) + " / " + unite };
+    }
+
+    /* Meme regle que l'apercu du formulaire : la fleche droite reste tant
+       qu'il reste du contenu a droite, la fleche gauche apparait des qu'on
+       a defile ; les deux disparaissent si tout tient dans la largeur. */
+    function majFleches(tk, px, nx) {
+        if (!tk || !nx) return;
+        nx.hidden = (tk.scrollWidth - tk.clientWidth - tk.scrollLeft) <= 2;
+        if (px) px.hidden = tk.scrollLeft <= 2;
+    }
+
+    function brancherFleches(tk, px, nx) {
+        var calme = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var maj = function () { majFleches(tk, px, nx); };
+        tk.addEventListener("scroll", maj);
+        window.addEventListener("resize", maj);
+        nx.addEventListener("click", function () {
+            tk.scrollBy({ left: 128, behavior: calme ? "auto" : "smooth" });
+        });
+        px.addEventListener("click", function () {
+            tk.scrollBy({ left: -128, behavior: calme ? "auto" : "smooth" });
+        });
+        return maj;
+    }
+
+    function creerBandeau(etapes, transport) {
+        var pw = el("div", "crm-pw");
+        var px = el("button", "crm-nx crm-svc-px");
+        px.type = "button";
+        px.hidden = true;
+        px.setAttribute("aria-label", "Voir les étapes précédentes");
+        px.appendChild(icone("left"));
+        var tk = el("div", "crm-tk");
+        tk.setAttribute("role", "group");
+        tk.setAttribute("aria-label", "Aperçu du suivi");
+        var nx = el("button", "crm-nx crm-svc-nx");
+        nx.type = "button";
+        nx.hidden = true;
+        nx.setAttribute("aria-label", "Voir les étapes suivantes");
+        nx.appendChild(icone("right"));
+        etapes.forEach(function (nom, i) {
+            var st = el("div", "crm-st");
+            var pt;
+            if (i === 0) {
+                pt = el("div", "crm-ic");
+                pt.appendChild(icone(transport === "bateau" ? "ship" : "plane"));
+            } else {
+                pt = el("div", "crm-dt" + (i === etapes.length - 1 ? " crm-en" : ""));
+            }
+            st.appendChild(pt);
+            st.appendChild(el("div", "crm-tl", nom));
+            tk.appendChild(st);
+        });
+        pw.appendChild(px);
+        pw.appendChild(tk);
+        pw.appendChild(nx);
+        var maj = brancherFleches(tk, px, nx);
+        return { el: pw, tk: tk, px: px, nx: nx, maj: maj };
+    }
+
+    function creer(service, opts) {
+        var s = service || {};
+        var o = opts || {};
+        var avion = s.transport !== "bateau";
+        var article = el("article", "crm-svc");
+        if (s.id != null) article.dataset.serviceId = String(s.id);
+
+        // Fond officiel de la carte ColisConnect : memes images decoratives.
+        var planete = document.createElement("img");
+        planete.className = "crm-svc-planet";
+        planete.src = "assets/card-image-version/planet-route-cutout.png";
+        planete.alt = "";
+        planete.setAttribute("aria-hidden", "true");
+        var skyline = document.createElement("img");
+        skyline.className = "crm-svc-skyline";
+        skyline.src = "assets/card-image-version/bottom-city-watermark.png";
+        skyline.alt = "";
+        skyline.setAttribute("aria-hidden", "true");
+        article.appendChild(planete);
+        article.appendChild(skyline);
+
+        // Ligne 1 : icone du transport, nom + sous-titre, prix + devise.
+        var r1 = el("div", "crm-svc-r1");
+        var boiteIc = el("div", "crm-svc-ic");
+        boiteIc.appendChild(icone(avion ? "plane" : "ship"));
+        var sx = el("div", "crm-svc-sx");
+        sx.appendChild(el("div", "crm-svc-nm" + (s.nom ? "" : " crm-svc-vide"), s.nom || "Service sans nom"));
+        sx.appendChild(el("div", "crm-svc-sub", avion ? "Avion" : "Bateau"));
+        r1.appendChild(boiteIc);
+        r1.appendChild(sx);
+        var prix = infosPrix(s);
+        if (prix) {
+            var pr = el("div", "crm-svc-prix");
+            pr.appendChild(el("b", "", prix.montant));
+            pr.appendChild(el("small", "", prix.detail));
+            r1.appendChild(pr);
+        }
+        article.appendChild(r1);
+
+        // Ligne 2 : trajet depart -> arrivee.
+        var depart = s.depart_pays || "Départ";
+        var arrivee = s.arrivee_pays || "Arrivée";
+        var route = el("div", "crm-svc-route");
+        route.appendChild(el("span", "", depart));
+        route.appendChild(icone("arrowR"));
+        route.appendChild(el("span", "", arrivee));
+        article.appendChild(route);
+
+        var escales = Array.isArray(s.escales) ? s.escales.filter(function (e) { return e && e.nom; }) : [];
+
+        // Ligne 3 : pastilles duree et escales.
+        var chips = el("div", "crm-svc-chips");
+        var duree = texteDuree(s);
+        if (duree) {
+            var chipDuree = el("span", "crm-svc-chip");
+            chipDuree.appendChild(icone("clock"));
+            chipDuree.appendChild(document.createTextNode(duree));
+            chips.appendChild(chipDuree);
+        }
+        var panneau = null;
+        if (escales.length) {
+            var n = escales.length;
+            var boutonEsc = el("button", "crm-svc-chip crm-svc-more");
+            boutonEsc.type = "button";
+            boutonEsc.setAttribute("aria-expanded", "false");
+            boutonEsc.appendChild(document.createTextNode(n + (n > 1 ? " escales" : " escale")));
+            boutonEsc.appendChild(icone("down"));
+            panneau = el("div", "crm-svc-prev");
+            panneau.hidden = true;
+            var etapes = [depart].concat(escales.map(function (e) { return e.nom; })).concat([arrivee]);
+            var bandeau = creerBandeau(etapes, s.transport);
+            panneau.appendChild(bandeau.el);
+            boutonEsc.addEventListener("click", function () {
+                var ouvert = boutonEsc.getAttribute("aria-expanded") !== "true";
+                boutonEsc.setAttribute("aria-expanded", String(ouvert));
+                panneau.hidden = !ouvert;
+                article.classList.toggle("crm-svc-open", ouvert);
+                boutonEsc.replaceChild(icone(ouvert ? "up" : "down"), boutonEsc.querySelector("svg"));
+                if (ouvert) {
+                    bandeau.maj();
+                    if (window.requestAnimationFrame) window.requestAnimationFrame(bandeau.maj);
+                    window.setTimeout(bandeau.maj, 60);
+                }
+            });
+            chips.appendChild(boutonEsc);
+        }
+        if (chips.children.length) article.appendChild(chips);
+        if (panneau) article.appendChild(panneau);
+
+        // Actions (page de gestion seulement, jamais sur la page client).
+        if (o.actions) {
+            var actions = el("div", "crm-svc-actions");
+            var modifier = el("button", "crm-svc-btn crm-svc-edit");
+            modifier.type = "button";
+            modifier.appendChild(icone("pencil"));
+            modifier.appendChild(document.createTextNode("Modifier"));
+            modifier.setAttribute("aria-label", "Modifier le service " + (s.nom || ""));
+            modifier.addEventListener("click", function () {
+                if (typeof o.onEdit === "function") o.onEdit(s);
+            });
+            var supprimer = el("button", "crm-svc-btn crm-svc-del");
+            supprimer.type = "button";
+            supprimer.appendChild(icone("trash"));
+            supprimer.appendChild(document.createTextNode("Supprimer"));
+            supprimer.setAttribute("aria-label", "Supprimer le service " + (s.nom || ""));
+            supprimer.addEventListener("click", function () {
+                if (typeof o.onDelete === "function") o.onDelete(s);
+            });
+            actions.appendChild(modifier);
+            actions.appendChild(supprimer);
+            article.appendChild(actions);
+        }
+        return article;
+    }
+
+    window.CCCRarte = {
+        creer: creer,
+        majFleches: majFleches,
+        symboleDevise: symboleDevise
+    };
+})();

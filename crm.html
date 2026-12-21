@@ -11,13 +11,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=20261220a">
-    <link rel="stylesheet" href="crm.css?v=20261221a">
+    <link rel="stylesheet" href="crm.css?v=20261221b">
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="supabase-init.js?v=2"></script>
     <script defer src="responsive.js"></script>
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="devise.js?v=3"></script>
-    <script defer src="crm.js?v=20261221a"></script>
+    <script defer src="crm-carte.js?v=20261221b"></script>
+    <script defer src="crm.js?v=20261221b"></script>
 </head>
 
 <body class="crm-page">
@@ -151,6 +152,17 @@
             <label class="crm-lab" for="crm-ville-nom">Ville</label>
             <input id="crm-ville-nom" class="crm-field" type="text" placeholder="Ex. Paris" autocomplete="off">
             <button id="crm-ok-ville" class="crm-primary" type="button">Ajouter l’escale</button>
+        </div>
+    </dialog>
+
+    <!-- ============ CONFIRMATION DE SUPPRESSION ============ -->
+    <dialog id="crm-conf" class="crm-pop crm-conf" aria-labelledby="crm-conf-titre">
+        <h2 id="crm-conf-titre">Supprimer ce service ?</h2>
+        <p id="crm-conf-texte" class="crm-conf-texte"></p>
+        <p id="crm-conf-erreur" class="crm-error" role="alert" hidden></p>
+        <div class="crm-conf-actions">
+            <button id="crm-conf-annuler" class="crm-ghost" type="button" autofocus>Annuler</button>
+            <button id="crm-conf-supprimer" class="crm-primary crm-danger" type="button">Supprimer</button>
         </div>
     </dialog>
 </body>

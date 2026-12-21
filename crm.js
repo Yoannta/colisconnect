@@ -1,27 +1,23 @@
 /* ============================================================
    CRM cargo — page de gestion (21/12/2026)
    - lien client copiable (crm-client.html?c=<uuid>)
-   - services en vrac (table crm_services, RLS proprietaire)
-   - formulaire Ajouter un service : transport, duree, suivi de colis,
-     escales pays/ville, apercu, prix kilo/CBM avec devise (CCDevise)
+   - services en cartes officielles (crm-carte.js) : Modifier et
+     Supprimer, escales avec apercu a deux fleches
+   - formulaire Ajouter / Modifier un service : transport, duree, suivi
+     de colis, escales pays/ville, apercu, prix kilo/CBM avec devise
    - pays et villes branches sur le composant existant (CCCommon)
    ============================================================ */
 (function () {
     "use strict";
 
     var $ = function (id) { return document.getElementById(id); };
-    var calme = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     // Etat du formulaire : escale = { type: "pays"|"ville", nom, pays? }
     var etat = { transport: "avion", escales: [] };
     var utilisateur = null;
     var devisePicker = null;
-
-    function esc(valeur) {
-        return String(valeur == null ? "" : valeur)
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-    }
+    var edition = null;
+    var aSupprimer = null;
 
     function icone(nom) {
         var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -59,13 +55,6 @@
         if (!brut) return null;
         var n = Number(brut);
         return Number.isFinite(n) ? n : null;
-    }
-
-    function symboleDevise(code) {
-        var c = String(code || "CAD").toUpperCase();
-        if (window.CCDevise && typeof window.CCDevise.symbol === "function") return window.CCDevise.symbol(c);
-        if (window.CCCommon && typeof window.CCCommon.currencySymbol === "function") return window.CCCommon.currencySymbol(c);
-        return c;
     }
 
     function afficherErreur(message) {
@@ -143,6 +132,9 @@
     function reinitialiser() {
         var form = $("crm-svc");
         if (form) form.reset();
+        edition = null;
+        var titre = $("crm-form-titre");
+        if (titre) titre.textContent = "Ajouter un service";
         etat.transport = "avion";
         etat.escales = [];
         ["crm-depart", "crm-arrivee", "crm-esc-pays", "crm-ville-pays", "crm-ville-nom"].forEach(function (id) {
@@ -203,11 +195,15 @@
         });
     }
 
-    /* ---------- Apercu du suivi (toujours visible) ---------- */
+    /* ---------- Apercu du suivi du formulaire (toujours visible) ---------- */
     function majFleche() {
         var tk = $("crm-tk");
         var nx = $("crm-nx");
         var px = $("crm-px");
+        if (window.CCCRarte && typeof window.CCCRarte.majFleches === "function") {
+            window.CCCRarte.majFleches(tk, px, nx);
+            return;
+        }
         if (!tk || !nx) return;
         nx.hidden = (tk.scrollWidth - tk.clientWidth - tk.scrollLeft) <= 2;
         if (px) px.hidden = tk.scrollLeft <= 2;
@@ -320,47 +316,27 @@
         ajouterEscale({ type: "ville", nom: ville, pays: pays });
     }
 
-    /* ---------- Services en vrac (lecture / affichage simple) ---------- */
-    function textePrix(s) {
-        if (s.prix === null || s.prix === undefined || s.prix === "") return "Prix non renseigné";
-        var n = Number(s.prix);
-        var montant = Number.isFinite(n) ? String(n).replace(".", ",") : String(s.prix);
-        var unite = s.unite_prix === "CBM" ? " / CBM" : " / kg";
-        return montant + " " + symboleDevise(s.devise) + unite;
-    }
-
-    function texteDuree(s) {
-        if (s.duree_jours === null || s.duree_jours === undefined || s.duree_jours === "") return "Durée non renseignée";
-        return Number(s.duree_jours) + (Number(s.duree_jours) > 1 ? " jours" : " jour");
-    }
-
-    function htmlService(s) {
-        var etapes = [s.depart_pays || "Départ"];
-        var escales = Array.isArray(s.escales) ? s.escales : [];
-        escales.forEach(function (e) { if (e && e.nom) etapes.push(e.nom); });
-        etapes.push(s.arrivee_pays || "Arrivée");
-        var transport = s.transport === "bateau" ? "Bateau" : "Avion";
-        return '<article class="crm-service-item">' +
-            '<div class="crm-service-name">' + esc(s.nom || "Service sans nom") + '</div>' +
-            '<div class="crm-service-meta"><strong>' + esc(transport) + '</strong> · ' + esc(texteDuree(s)) + '</div>' +
-            '<div class="crm-service-meta">' + esc(etapes.join(" → ")) + '</div>' +
-            '<div class="crm-service-meta">' + esc(textePrix(s)) + '</div>' +
-            '</article>';
-    }
-
+    /* ---------- Cartes de services (crm-carte.js, fond de la carte officielle) ---------- */
     function rendreServices(liste) {
         var wrap = $("crm-services-list");
         var vide = $("crm-empty");
         if (!wrap || !vide) return;
+        wrap.textContent = "";
         if (!Array.isArray(liste) || !liste.length) {
             wrap.hidden = true;
-            wrap.innerHTML = "";
             vide.hidden = false;
             return;
         }
         vide.hidden = true;
         wrap.hidden = false;
-        wrap.innerHTML = liste.map(htmlService).join("");
+        liste.forEach(function (s) {
+            if (!window.CCCRarte) return;
+            wrap.appendChild(window.CCCRarte.creer(s, {
+                actions: true,
+                onEdit: modifierService,
+                onDelete: demanderSuppression
+            }));
+        });
     }
 
     async function chargerServices() {
@@ -375,6 +351,75 @@
             rendreServices(rep.data || []);
         } catch (e) {
             console.error("[CRM] chargement des services impossible :", e);
+        }
+    }
+
+    /* ---------- Modifier : meme formulaire, deja rempli, mise a jour en base ---------- */
+    function modifierService(service) {
+        var dlg = $("crm-form-dlg");
+        if (!dlg || !service) return;
+        reinitialiser();
+        edition = service;
+        var titre = $("crm-form-titre");
+        if (titre) titre.textContent = "Modifier le service";
+        $("crm-nom").value = service.nom || "";
+        var transport = service.transport === "bateau" ? "bateau" : "avion";
+        etat.transport = transport;
+        var radio = document.querySelector('input[name="crm-transport"][value="' + transport + '"]');
+        if (radio) radio.checked = true;
+        $("crm-duree").value = service.duree_jours != null ? service.duree_jours : "";
+        $("crm-depart").value = service.depart_pays || "";
+        $("crm-arrivee").value = service.arrivee_pays || "";
+        $("crm-prix").value = service.prix != null ? service.prix : "";
+        etat.escales = Array.isArray(service.escales) ? JSON.parse(JSON.stringify(service.escales)) : [];
+        majPrix();
+        rendreEscales();
+        rendreApercu();
+        if (devisePicker) devisePicker.set(service.devise || "");
+        majDevises();
+        dlg.showModal();
+        majFleche();
+        $("crm-nom")?.focus();
+    }
+
+    /* ---------- Supprimer : confirmation puis suppression en base ---------- */
+    function demanderSuppression(service) {
+        var dlg = $("crm-conf");
+        if (!dlg || !service) return;
+        aSupprimer = service;
+        var txt = $("crm-conf-texte");
+        if (txt) txt.textContent = "« " + (service.nom || "Ce service") + " » sera retiré de vos services. Cette action ne peut pas être annulée.";
+        var err = $("crm-conf-erreur");
+        if (err) { err.textContent = ""; err.hidden = true; }
+        var bouton = $("crm-conf-supprimer");
+        if (bouton) bouton.disabled = false;
+        dlg.showModal();
+    }
+
+    async function supprimerService() {
+        if (!aSupprimer || !utilisateur || !window.ccSupabase) return;
+        var bouton = $("crm-conf-supprimer");
+        var err = $("crm-conf-erreur");
+        if (bouton) bouton.disabled = true;
+        if (err) { err.textContent = ""; err.hidden = true; }
+        try {
+            var rep = await window.ccSupabase
+                .from("crm_services")
+                .delete()
+                .eq("id", aSupprimer.id)
+                .eq("cargo_id", utilisateur.id)
+                .select("id");
+            if (rep.error) throw rep.error;
+            if (!rep.data || !rep.data.length) throw new Error("Service introuvable");
+            var dlg = $("crm-conf");
+            if (dlg && dlg.open) dlg.close();
+            aSupprimer = null;
+            await chargerServices();
+        } catch (error) {
+            console.error("[CRM] suppression du service impossible :", error);
+            if (err) { err.textContent = "Suppression impossible. Réessayez."; err.hidden = false; }
+        } finally {
+            if (bouton) bouton.disabled = false;
         }
     }
 
@@ -426,8 +471,7 @@
 
         var bouton = $("crm-enregistrer");
         if (bouton) bouton.disabled = true;
-        var payload = {
-            cargo_id: utilisateur.id,
+        var donnees = {
             nom: String($("crm-nom") && $("crm-nom").value || "").trim(),
             transport: etat.transport === "bateau" ? "bateau" : "avion",
             duree_jours: nombreOuNull($("crm-duree") && $("crm-duree").value),
@@ -439,8 +483,21 @@
             unite_prix: etat.transport === "avion" ? "kilo" : "CBM"
         };
         try {
-            var rep = await window.ccSupabase.from("crm_services").insert(payload);
-            if (rep.error) throw rep.error;
+            var rep;
+            if (edition && edition.id != null) {
+                rep = await window.ccSupabase
+                    .from("crm_services")
+                    .update(donnees)
+                    .eq("id", edition.id)
+                    .eq("cargo_id", utilisateur.id)
+                    .select("id");
+                if (rep.error) throw rep.error;
+                if (!rep.data || !rep.data.length) throw new Error("Service introuvable");
+            } else {
+                donnees.cargo_id = utilisateur.id;
+                rep = await window.ccSupabase.from("crm_services").insert(donnees);
+                if (rep.error) throw rep.error;
+            }
             fermerFormulaire();
             await chargerServices();
         } catch (error) {
@@ -465,6 +522,13 @@
         $("crm-annuler")?.addEventListener("click", fermerFormulaire);
         dlg?.addEventListener("cancel", function () { /* fermeture Echap : reset via close */ });
         dlg?.addEventListener("close", reinitialiser);
+
+        var conf = $("crm-conf");
+        $("crm-conf-annuler")?.addEventListener("click", function () {
+            if (conf && conf.open) conf.close();
+        });
+        $("crm-conf-supprimer")?.addEventListener("click", supprimerService);
+        conf?.addEventListener("close", function () { aSupprimer = null; });
 
         document.querySelectorAll('input[name="crm-transport"]').forEach(function (r) {
             r.addEventListener("change", function () {
@@ -498,10 +562,10 @@
         $("crm-tk")?.addEventListener("scroll", majFleche);
         window.addEventListener("resize", majFleche);
         $("crm-nx")?.addEventListener("click", function () {
-            $("crm-tk")?.scrollBy({ left: 128, behavior: calme ? "auto" : "smooth" });
+            $("crm-tk")?.scrollBy({ left: 128, behavior: calme() ? "auto" : "smooth" });
         });
         $("crm-px")?.addEventListener("click", function () {
-            $("crm-tk")?.scrollBy({ left: -128, behavior: calme ? "auto" : "smooth" });
+            $("crm-tk")?.scrollBy({ left: -128, behavior: calme() ? "auto" : "smooth" });
         });
 
         $("crm-add-escale")?.addEventListener("click", ouvrirEscale);
@@ -530,6 +594,10 @@
             this.removeAttribute("title");
         });
         $("crm-svc")?.addEventListener("submit", enregistrerService);
+    }
+
+    function calme() {
+        return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     }
 
     function brancherPaysVilles() {
