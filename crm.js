@@ -20,6 +20,9 @@
     var aSupprimer = null;
     var refuses = [];
     var REFUSES_DEFAUT = ["Documents", "Électronique", "Vêtements", "Nourriture", "Cosmétiques", "Médicaments", "Autres"];
+    var ETAPES_TOTAL = 3;
+    var etapeCourante = 1;
+    var spSeq = 0;
 
     /* ---------- Types de colis refuses : memes regles que le formulaire des offres ---------- */
     function refSyncTexte() {
@@ -249,6 +252,452 @@
         if (boite) boite.classList.toggle("crm-invalid", !!invalide);
     }
 
+    /* ---------- Prix speciaux : memes regles que le formulaire d'offre ----------
+       Lignes { type, mode: kilo|qty, price } ; ligne vide ignoree, ligne commencee
+       incomplete refusee, modes exclusifs, suppression de la derniere ligne = Non. */
+    function afficherErreurSpecial(message) {
+        var p = $("crm-special-erreur");
+        if (!p) return;
+        p.textContent = message || "";
+        p.hidden = !message;
+    }
+
+    function spSymbole() {
+        var code = String((devisePicker && devisePicker.get()) || ($("crm-devise") && $("crm-devise").value) || "").toUpperCase();
+        if (!code) return "";
+        if (window.CCDevise && typeof window.CCDevise.symbol === "function") return window.CCDevise.symbol(code);
+        if (window.CCCommon && typeof window.CCCommon.currencySymbol === "function") return window.CCCommon.currencySymbol(code);
+        return code;
+    }
+
+    function spNomLigne(row) {
+        if (!row) return "";
+        var input = row.querySelector(".crm-sp-name-input");
+        if (input) return String(input.value || "").trim();
+        var lab = row.querySelector(".crm-sp-name-label");
+        return lab ? String(lab.textContent || "").trim() : "";
+    }
+
+    function spMajUnite(row) {
+        if (!row) return;
+        var mode = row.getAttribute("data-mode");
+        var span = row.querySelector(".crm-sp-cur");
+        if (!mode || !span) return;
+        var sym = spSymbole() || "—";
+        var nom = spNomLigne(row);
+        var unite = mode === "kilo" ? "kilo" : (nom && nom !== "Quel est le colis ?" ? nom : "unité");
+        span.textContent = sym + " par " + unite;
+    }
+
+    function spMajToutesUnites() {
+        var box = $("crm-special-rows");
+        if (!box) return;
+        box.querySelectorAll(".crm-sp-row").forEach(spMajUnite);
+    }
+
+    function spCreerLigne(item) {
+        var box = $("crm-special-rows");
+        if (!box) return null;
+        var it = item || null;
+        spSeq += 1;
+        var num = String(spSeq);
+        var row = el("div", "crm-sp-row");
+        row.setAttribute("data-row", num);
+
+        var btn = el("button", "crm-sp-name-btn");
+        btn.type = "button";
+        btn.setAttribute("data-row", num);
+        btn.appendChild(el("span", "crm-sp-name-label", it && it.type ? String(it.type) : "Quel est le colis ?"));
+        var chev = el("span", "crm-sp-chevron");
+        chev.appendChild(icone("chevron"));
+        btn.appendChild(chev);
+        row.appendChild(btn);
+
+        var modes = el("div", "crm-sp-modes");
+        modes.setAttribute("role", "group");
+        modes.setAttribute("aria-label", "Mode de prix");
+        var bKilo = el("button", "crm-sp-mode", "prix/kilo");
+        bKilo.type = "button";
+        bKilo.setAttribute("data-mode", "kilo");
+        bKilo.setAttribute("aria-pressed", "false");
+        var bQty = el("button", "crm-sp-mode", "prix/quantité");
+        bQty.type = "button";
+        bQty.setAttribute("data-mode", "qty");
+        bQty.setAttribute("aria-pressed", "false");
+        modes.appendChild(bKilo);
+        modes.appendChild(el("span", "crm-sp-or", "ou"));
+        modes.appendChild(bQty);
+        row.appendChild(modes);
+
+        var del = el("button", "crm-sp-del");
+        del.type = "button";
+        del.setAttribute("aria-label", "Supprimer cette ligne");
+        del.title = "Supprimer cette ligne";
+        del.appendChild(icone("x"));
+        row.appendChild(del);
+
+        var line = el("div", "crm-sp-price-line");
+        line.hidden = true;
+        var input = document.createElement("input");
+        input.type = "number";
+        input.className = "crm-sp-price";
+        input.placeholder = "0";
+        input.min = "0";
+        input.step = "any";
+        input.setAttribute("inputmode", "decimal");
+        input.setAttribute("data-row", num);
+        input.setAttribute("aria-label", "Prix spécial");
+        var cur = el("span", "crm-sp-cur", "—");
+        line.appendChild(input);
+        line.appendChild(cur);
+        row.appendChild(line);
+
+        if (it) {
+            var mode = String(it.mode || "kilo") === "qty" ? "qty" : "kilo";
+            row.setAttribute("data-mode", mode);
+            row.querySelectorAll(".crm-sp-mode").forEach(function (b) {
+                var actif = b.getAttribute("data-mode") === mode;
+                b.classList.toggle("active", actif);
+                b.setAttribute("aria-pressed", actif ? "true" : "false");
+            });
+            line.hidden = false;
+            if (it.price !== null && it.price !== undefined && it.price !== "") input.value = String(it.price);
+            spMajUnite(row);
+        }
+        box.appendChild(row);
+        return row;
+    }
+
+    function spCommitNom(input) {
+        if (!input || !input.isConnected || input.getAttribute("data-crm-sp-commit") === "1") return;
+        input.setAttribute("data-crm-sp-commit", "1");
+        var val = String(input.value || "").trim();
+        var row = input.closest(".crm-sp-row");
+        var btn = el("button", "crm-sp-name-btn");
+        btn.type = "button";
+        btn.setAttribute("data-row", input.getAttribute("data-row") || (row && row.getAttribute("data-row")) || "");
+        btn.appendChild(el("span", "crm-sp-name-label", val || "Quel est le colis ?"));
+        var chev = el("span", "crm-sp-chevron");
+        chev.appendChild(icone("chevron"));
+        btn.appendChild(chev);
+        input.replaceWith(btn);
+        if (row) spMajUnite(row);
+    }
+
+    function spChoisirReponse(oui) {
+        var yes = $("crm-special-yes");
+        var no = $("crm-special-no");
+        var panel = $("crm-special-panel");
+        var box = $("crm-special-rows");
+        if (!yes || !no || !panel) return;
+        if (oui) {
+            if (box && !box.querySelector(".crm-sp-row")) spCreerLigne();
+            panel.hidden = false;
+            yes.classList.add("selected");
+            yes.setAttribute("aria-pressed", "true");
+            no.classList.remove("selected");
+            no.setAttribute("aria-pressed", "false");
+        } else {
+            panel.hidden = true;
+            no.classList.add("selected");
+            no.setAttribute("aria-pressed", "true");
+            yes.classList.remove("selected");
+            yes.setAttribute("aria-pressed", "false");
+        }
+        afficherErreurSpecial("");
+    }
+
+    function spPremierProbleme() {
+        var panel = $("crm-special-panel");
+        var yes = $("crm-special-yes");
+        var box = $("crm-special-rows");
+        if (!panel || panel.hidden || !yes || !yes.classList.contains("selected") || !box) return null;
+        var rows = Array.prototype.slice.call(box.querySelectorAll(".crm-sp-row"));
+        rows.forEach(function (r) { r.classList.remove("has-error"); });
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            var nom = spNomLigne(row);
+            var nomSaisi = !!nom && nom !== "Quel est le colis ?";
+            var mode = row.getAttribute("data-mode");
+            var field = row.querySelector(".crm-sp-price");
+            var prix = field ? parseFloat(field.value) : NaN;
+            var prixSaisi = !!field && String(field.value || "").trim() !== "";
+            if (!nomSaisi && !mode && !prixSaisi) continue;
+            if (!nomSaisi) {
+                row.classList.add("has-error");
+                return { message: "Donnez un nom au colis (ou supprimez la ligne).", el: row.querySelector(".crm-sp-name-btn, .crm-sp-name-input"), row: row };
+            }
+            if (!mode) {
+                row.classList.add("has-error");
+                return { message: "Choisissez « prix/kilo » ou « prix/quantité » pour « " + nom + " ».", el: row.querySelector(".crm-sp-mode"), row: row };
+            }
+            if (!(prix > 0)) {
+                row.classList.add("has-error");
+                return { message: "Indiquez un prix supérieur à 0 pour « " + nom + " ».", el: field, row: row };
+            }
+        }
+        return null;
+    }
+
+    function spCollecter() {
+        var panel = $("crm-special-panel");
+        var yes = $("crm-special-yes");
+        var box = $("crm-special-rows");
+        if (!panel || panel.hidden || !yes || !yes.classList.contains("selected") || !box) return [];
+        var liste = [];
+        box.querySelectorAll(".crm-sp-row").forEach(function (row) {
+            var nom = spNomLigne(row);
+            var mode = row.getAttribute("data-mode");
+            var field = row.querySelector(".crm-sp-price");
+            var prix = field ? parseFloat(field.value) : NaN;
+            if (nom && nom !== "Quel est le colis ?" && mode && !isNaN(prix) && prix > 0) {
+                liste.push({ type: nom, mode: mode === "qty" ? "qty" : "kilo", price: prix });
+            }
+        });
+        return liste;
+    }
+
+    function spReset() {
+        var box = $("crm-special-rows");
+        if (box) box.textContent = "";
+        var yes = $("crm-special-yes");
+        var no = $("crm-special-no");
+        var panel = $("crm-special-panel");
+        if (yes) { yes.classList.remove("selected"); yes.setAttribute("aria-pressed", "false"); }
+        if (no) { no.classList.remove("selected"); no.setAttribute("aria-pressed", "false"); }
+        if (panel) panel.hidden = true;
+        afficherErreurSpecial("");
+        spSeq = 0;
+    }
+
+    function spCharger(liste) {
+        var items = [];
+        if (Array.isArray(liste)) items = liste;
+        else if (typeof liste === "string" && liste.trim()) {
+            try {
+                var parse = JSON.parse(liste);
+                if (Array.isArray(parse)) items = parse;
+            } catch (_e) { items = []; }
+        }
+        spReset();
+        items = items.filter(function (x) { return x && String(x.type || "").trim(); });
+        items.forEach(function (item) {
+            spCreerLigne({ type: String(item.type).trim(), mode: item.mode, price: item.price });
+        });
+        if (items.length) spChoisirReponse(true);
+        spMajToutesUnites();
+    }
+
+    function validerSpecial() {
+        afficherErreurSpecial("");
+        var probleme = spPremierProbleme();
+        if (probleme) {
+            afficherErreurSpecial(probleme.message);
+            if (probleme.el) probleme.el.focus();
+            return false;
+        }
+        return true;
+    }
+
+    function brancherPrixSpeciaux() {
+        var box = $("crm-special-rows");
+        if (!box) return;
+        box.addEventListener("click", function (e) {
+            var row = e.target.closest(".crm-sp-row");
+            if (row) row.classList.remove("has-error");
+            afficherErreurSpecial("");
+            var del = e.target.closest(".crm-sp-del");
+            if (del) {
+                var rowDel = del.closest(".crm-sp-row");
+                if (rowDel) {
+                    rowDel.remove();
+                    if (!box.querySelector(".crm-sp-row")) spChoisirReponse(false);
+                }
+                return;
+            }
+            var nameBtn = e.target.closest(".crm-sp-name-btn");
+            if (nameBtn) {
+                var label = nameBtn.querySelector(".crm-sp-name-label");
+                var val = label && label.textContent.trim() !== "Quel est le colis ?" ? label.textContent.trim() : "";
+                var input = document.createElement("input");
+                input.type = "text";
+                input.className = "crm-sp-name-input";
+                input.setAttribute("data-row", nameBtn.getAttribute("data-row") || "");
+                input.placeholder = "Quel est le colis ?";
+                input.setAttribute("aria-label", "Quel est le colis ?");
+                input.value = val;
+                nameBtn.replaceWith(input);
+                input.focus();
+                return;
+            }
+            var modeBtn = e.target.closest(".crm-sp-mode");
+            if (modeBtn) {
+                var rowEl = modeBtn.closest(".crm-sp-row");
+                if (!rowEl) return;
+                var chosen = modeBtn.getAttribute("data-mode");
+                var prev = rowEl.getAttribute("data-mode");
+                if (prev === chosen) return;
+                var line = rowEl.querySelector(".crm-sp-price-line");
+                var field = line ? line.querySelector(".crm-sp-price") : null;
+                if (prev) {
+                    rowEl.removeAttribute("data-mode");
+                    if (field) field.value = "";
+                }
+                rowEl.querySelectorAll(".crm-sp-mode").forEach(function (b) {
+                    b.classList.remove("active");
+                    b.setAttribute("aria-pressed", "false");
+                });
+                modeBtn.classList.add("active");
+                modeBtn.setAttribute("aria-pressed", "true");
+                rowEl.setAttribute("data-mode", chosen);
+                if (line) line.hidden = false;
+                spMajUnite(rowEl);
+                if (field) field.focus();
+            }
+        });
+        box.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" && e.target.classList && e.target.classList.contains("crm-sp-name-input")) {
+                e.preventDefault();
+                spCommitNom(e.target);
+            }
+        });
+        box.addEventListener("blur", function (e) {
+            if (e.target.classList && e.target.classList.contains("crm-sp-name-input")) spCommitNom(e.target);
+        }, true);
+        box.addEventListener("input", function (e) {
+            var row = e.target.closest(".crm-sp-row");
+            if (row) row.classList.remove("has-error");
+            afficherErreurSpecial("");
+        });
+        $("crm-special-add")?.addEventListener("click", function () {
+            var ligne = spCreerLigne();
+            if (ligne) ligne.querySelector(".crm-sp-name-btn")?.focus();
+        });
+    }
+
+    /* ---------- Formulaire en 3 etapes ---------- */
+    function afficherEtape(n) {
+        n = Math.max(1, Math.min(ETAPES_TOTAL, Number(n) || 1));
+        etapeCourante = n;
+        document.querySelectorAll("#crm-svc .crm-step").forEach(function (step) {
+            var actif = Number(step.getAttribute("data-step")) === n;
+            step.hidden = !actif;
+            step.classList.toggle("active", actif);
+        });
+        document.querySelectorAll("#crm-svc .crm-wstep").forEach(function (dot) {
+            var idx = Number(dot.getAttribute("data-wstep"));
+            dot.classList.toggle("active", idx === n);
+            dot.classList.toggle("done", idx < n);
+            if (idx === n) dot.setAttribute("aria-current", "step");
+            else dot.removeAttribute("aria-current");
+        });
+        var txt = $("crm-etape-texte");
+        if (txt) txt.textContent = "Étape " + n + " sur " + ETAPES_TOTAL;
+        var pct = Math.round((n / ETAPES_TOTAL) * 100);
+        var jauge = $("crm-etape-jauge");
+        if (jauge) {
+            jauge.style.width = pct + "%";
+            if (jauge.parentElement) jauge.parentElement.setAttribute("aria-valuenow", String(pct));
+        }
+        var annuler = $("crm-annuler");
+        var retour = $("crm-retour");
+        var continuer = $("crm-continuer");
+        var enregistrer = $("crm-enregistrer");
+        if (annuler) annuler.hidden = n !== 1;
+        if (retour) retour.hidden = n <= 1;
+        if (continuer) continuer.hidden = n >= ETAPES_TOTAL;
+        if (enregistrer) enregistrer.hidden = n !== ETAPES_TOTAL;
+        var form = $("crm-svc");
+        if (form) form.scrollTop = 0;
+    }
+
+    function focusErreurEtape1(cible) {
+        if (cible === "nom") $("crm-nom")?.focus();
+        else if (cible === "devise") $("crm-devise-btn")?.focus();
+        else if (cible === "prix") $("crm-prix")?.focus();
+    }
+
+    function validerEtape1() {
+        afficherErreurNom("");
+        afficherErreurPrix("");
+        var champNom = $("crm-nom");
+        var nomService = String(champNom && champNom.value || "").trim();
+        if (champNom) champNom.classList.remove("crm-invalid");
+        marquerPrixInvalide(false);
+        if (!nomService) {
+            if (champNom) champNom.classList.add("crm-invalid");
+            afficherErreurNom("Le nom du service est obligatoire.");
+            return "nom";
+        }
+        var montant = nombreOuNull($("crm-prix") && $("crm-prix").value);
+        if (montant === null || montant < 0) {
+            var labPrix = String(($("crm-prix-lab") && $("crm-prix-lab").textContent) || "Prix par kilo").trim();
+            afficherErreurPrix(montant === null
+                ? "Le " + labPrix.charAt(0).toLowerCase() + labPrix.slice(1) + " est obligatoire."
+                : "Le prix doit être supérieur ou égal à 0.");
+            marquerPrixInvalide(true);
+            return "prix";
+        }
+        var devise = String((devisePicker && devisePicker.get()) || ($("crm-devise") && $("crm-devise").value) || "").toUpperCase();
+        if (!devise) {
+            afficherErreurPrix("Choisissez votre monnaie.");
+            marquerPrixInvalide(true);
+            return "devise";
+        }
+        return "";
+    }
+
+    function validerEtape2() {
+        afficherErreurSuivi("");
+        var champDepart = $("crm-depart");
+        var champArrivee = $("crm-arrivee");
+        var depart = paysOfficiel(champDepart && champDepart.value);
+        var arrivee = paysOfficiel(champArrivee && champArrivee.value);
+        if (champDepart) champDepart.classList.remove("cc-country-invalid", "crm-invalid");
+        if (champArrivee) champArrivee.classList.remove("cc-country-invalid", "crm-invalid");
+        if (!depart || !arrivee) {
+            var messageSuivi = (!depart && !arrivee)
+                ? "Le pays de départ et le pays d’arrivée sont obligatoires."
+                : (!depart ? "Le pays de départ est obligatoire." : "Le pays d’arrivée est obligatoire.");
+            var cible = null;
+            if (!depart && champDepart) {
+                champDepart.value = "";
+                champDepart.classList.add("cc-country-invalid", "crm-invalid");
+                cible = champDepart;
+            }
+            if (!arrivee && champArrivee) {
+                champArrivee.value = "";
+                champArrivee.classList.add("cc-country-invalid", "crm-invalid");
+                if (!cible) cible = champArrivee;
+            }
+            afficherErreurSuivi(messageSuivi);
+            rendreApercu();
+            return { ok: false, cible: cible };
+        }
+        if (champDepart) champDepart.value = depart;
+        if (champArrivee) champArrivee.value = arrivee;
+        rendreApercu();
+        return { ok: true };
+    }
+
+    function etapeSuivante() {
+        if (etapeCourante === 1) {
+            var err = validerEtape1();
+            if (err) { focusErreurEtape1(err); return; }
+            afficherEtape(2);
+            return;
+        }
+        if (etapeCourante === 2) {
+            var res = validerEtape2();
+            if (!res.ok) { if (res.cible) res.cible.focus(); return; }
+            afficherEtape(3);
+        }
+    }
+
+    function etapePrecedente() {
+        if (etapeCourante > 1) afficherEtape(etapeCourante - 1);
+    }
+
     /* ---------- Devise : selecteur partage CCDevise (meme que les offres) ---------- */
     function monterDevise() {
         var host = $("crm-devise-selector");
@@ -263,6 +712,8 @@
             onChange: function () {
                 afficherErreurPrix("");
                 marquerPrixInvalide(false);
+                afficherErreurSpecial("");
+                spMajToutesUnites();
             }
         });
     }
@@ -332,6 +783,8 @@
         afficherErreurPrix("");
         marquerPrixInvalide(false);
         refReset();
+        spReset();
+        afficherEtape(1);
         if (devisePicker) devisePicker.set("");
         majDevises();
         rendreEscales();
@@ -530,7 +983,7 @@
         try {
             var rep = await window.ccSupabase
                 .from("crm_services")
-                .select("id, nom, transport, duree_jours, depart_pays, escales, arrivee_pays, prix, devise, unite_prix, colis_refuses, created_at")
+                .select("id, nom, transport, duree_jours, depart_pays, escales, arrivee_pays, prix, devise, unite_prix, colis_refuses, special_prices, created_at")
                 .eq("cargo_id", utilisateur.id)
                 .order("created_at", { ascending: true });
             if (rep.error) throw rep.error;
@@ -564,6 +1017,7 @@
         if (devisePicker) devisePicker.set(service.devise || "");
         majDevises();
         refCharger(service.colis_refuses);
+        spCharger(service.special_prices);
         dlg.showModal();
         majFleche();
         $("crm-nom")?.focus();
@@ -614,71 +1068,31 @@
         evenement.preventDefault();
         if (!utilisateur || !window.ccSupabase) return;
         afficherErreur("");
-        afficherErreurSuivi("");
-        afficherErreurNom("");
-        afficherErreurPrix("");
-        var champNom = $("crm-nom");
-        var nomService = String(champNom && champNom.value || "").trim();
-        if (champNom) champNom.classList.remove("crm-invalid");
-        if (!nomService) {
-            if (champNom) {
-                champNom.classList.add("crm-invalid");
-                champNom.focus();
-            }
-            afficherErreurNom("Le nom du service est obligatoire.");
+
+        var erreurEtape1 = validerEtape1();
+        if (erreurEtape1) {
+            afficherEtape(1);
+            focusErreurEtape1(erreurEtape1);
             return;
         }
+        var resultatEtape2 = validerEtape2();
+        if (!resultatEtape2.ok) {
+            afficherEtape(2);
+            if (resultatEtape2.cible) resultatEtape2.cible.focus();
+            return;
+        }
+        afficherEtape(3);
+        if (!validerSpecial()) return;
 
-        // Suivi de colis obligatoire : un service exige un pays de depart ET un
-        // pays d'arrivee valides (les memes que la liste officielle des pays).
+        var champNom = $("crm-nom");
+        var nomService = String(champNom && champNom.value || "").trim();
         var champDepart = $("crm-depart");
         var champArrivee = $("crm-arrivee");
         var depart = paysOfficiel(champDepart && champDepart.value);
         var arrivee = paysOfficiel(champArrivee && champArrivee.value);
-        if (champDepart) champDepart.classList.remove("cc-country-invalid", "crm-invalid");
-        if (champArrivee) champArrivee.classList.remove("cc-country-invalid", "crm-invalid");
-        if (!depart || !arrivee) {
-            var messageSuivi = (!depart && !arrivee)
-                ? "Le pays de départ et le pays d’arrivée sont obligatoires."
-                : (!depart ? "Le pays de départ est obligatoire." : "Le pays d’arrivée est obligatoire.");
-            // crm-invalid reste visible meme quand le champ prend le focus
-            // (le composant pays retire sa propre classe cc-country-invalid au focus).
-            if (!depart && champDepart) {
-                champDepart.value = "";
-                champDepart.classList.add("cc-country-invalid", "crm-invalid");
-            }
-            if (!arrivee && champArrivee) {
-                champArrivee.value = "";
-                champArrivee.classList.add("cc-country-invalid", "crm-invalid");
-            }
-            afficherErreurSuivi(messageSuivi);
-            if (!depart && champDepart) champDepart.focus();
-            else if (champArrivee) champArrivee.focus();
-            rendreApercu();
-            return;
-        }
-        if (champDepart) champDepart.value = depart;
-        if (champArrivee) champArrivee.value = arrivee;
-        rendreApercu();
-
         var montant = nombreOuNull($("crm-prix") && $("crm-prix").value);
-        marquerPrixInvalide(false);
-        if (montant === null || montant < 0) {
-            var labPrix = String(($("crm-prix-lab") && $("crm-prix-lab").textContent) || "Prix par kilo").trim();
-            afficherErreurPrix(montant === null
-                ? "Le " + labPrix.charAt(0).toLowerCase() + labPrix.slice(1) + " est obligatoire."
-                : "Le prix doit être supérieur ou égal à 0.");
-            marquerPrixInvalide(true);
-            $("crm-prix")?.focus();
-            return;
-        }
         var devise = String((devisePicker && devisePicker.get()) || ($("crm-devise") && $("crm-devise").value) || "").toUpperCase();
-        if (!devise) {
-            afficherErreurPrix("Choisissez votre monnaie.");
-            marquerPrixInvalide(true);
-            $("crm-devise-btn")?.focus();
-            return;
-        }
+        var specialPrices = spCollecter();
 
         var bouton = $("crm-enregistrer");
         if (bouton) bouton.disabled = true;
@@ -692,7 +1106,8 @@
             prix: montant,
             devise: devise || "CAD",
             unite_prix: etat.transport === "avion" ? "kilo" : "CBM",
-            colis_refuses: refuses.slice()
+            colis_refuses: refuses.slice(),
+            special_prices: specialPrices
         };
         try {
             var rep;
@@ -732,6 +1147,11 @@
         });
         $("crm-fermer")?.addEventListener("click", fermerFormulaire);
         $("crm-annuler")?.addEventListener("click", fermerFormulaire);
+        $("crm-retour")?.addEventListener("click", etapePrecedente);
+        $("crm-continuer")?.addEventListener("click", etapeSuivante);
+        $("crm-special-yes")?.addEventListener("click", function () { spChoisirReponse(true); });
+        $("crm-special-no")?.addEventListener("click", function () { spChoisirReponse(false); });
+        brancherPrixSpeciaux();
         dlg?.addEventListener("cancel", function () { /* fermeture Echap : reset via close */ });
         dlg?.addEventListener("close", reinitialiser);
 
@@ -853,6 +1273,15 @@
             this.removeAttribute("title");
         });
         $("crm-svc")?.addEventListener("submit", enregistrerService);
+        $("crm-svc")?.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter" || e.defaultPrevented) return;
+            var cible = e.target;
+            if (!cible || cible.tagName === "TEXTAREA" || cible.tagName === "BUTTON") return;
+            if (etapeCourante < ETAPES_TOTAL && cible.closest(".crm-step")) {
+                e.preventDefault();
+                etapeSuivante();
+            }
+        });
     }
 
     function calme() {
@@ -876,6 +1305,8 @@
     async function bootstrap() {
         monterDevise();
         brancherFormulaire();
+        spReset();
+        afficherEtape(1);
         majPrix();
         majDevises();
         rendreApercu();

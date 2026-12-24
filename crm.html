@@ -11,14 +11,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=20261220a">
-    <link rel="stylesheet" href="crm.css?v=20261221e">
+    <link rel="stylesheet" href="crm.css?v=20261222a">
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="supabase-init.js?v=2"></script>
     <script defer src="responsive.js"></script>
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="devise.js?v=3"></script>
-    <script defer src="crm-carte.js?v=20261221d"></script>
-    <script defer src="crm.js?v=20261221d"></script>
+    <script defer src="crm-carte.js?v=20261222a"></script>
+    <script defer src="crm.js?v=20261222a"></script>
 </head>
 
 <body class="crm-page">
@@ -28,6 +28,7 @@
         <symbol id="crm-i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
         <symbol id="crm-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
         <symbol id="crm-i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+        <symbol id="crm-i-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
         <symbol id="crm-i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
         <symbol id="crm-i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
         <symbol id="crm-i-plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></symbol>
@@ -67,77 +68,143 @@
         </div>
 
         <form id="crm-svc" class="crm-sheet-body" novalidate>
-            <div>
-                <label class="crm-lab" for="crm-nom">Nom du service</label>
-                <input id="crm-nom" class="crm-field" type="text" placeholder="Ex. Express" autocomplete="off" aria-required="true" required>
-                <p id="crm-nom-erreur" class="crm-error" role="alert" hidden></p>
-            </div>
-
-            <fieldset>
-                <legend class="crm-lab">Moyen de transport</legend>
-                <div class="crm-seg">
-                    <label><input type="radio" name="crm-transport" value="avion" checked><span><svg aria-hidden="true"><use href="#crm-i-plane"/></svg>Avion</span></label>
-                    <label><input type="radio" name="crm-transport" value="bateau"><span><svg aria-hidden="true"><use href="#crm-i-ship"/></svg>Bateau</span></label>
+            <!-- Stepper 3 etapes : meme principe que le formulaire d'offre. -->
+            <div class="crm-wsteps" aria-label="Progression">
+                <div class="crm-wstep active" data-wstep="1" aria-current="step">
+                    <span class="crm-wdot">1</span>
+                    <span class="crm-wlabel">Service</span>
                 </div>
-            </fieldset>
-
-            <div>
-                <label class="crm-lab" for="crm-duree">Durée</label>
-                <div class="crm-inp"><input id="crm-duree" type="number" inputmode="numeric" min="0" placeholder="Ex. 5"><span class="crm-sfx">jours</span></div>
-            </div>
-
-            <h3 class="crm-sec">Suivi de colis</h3>
-            <div class="crm-rt">
-                <div class="crm-nd">
-                    <label class="crm-lab" for="crm-depart">Pays de départ</label>
-                    <input id="crm-depart" class="crm-field" type="text" placeholder="Ex. Chine" autocomplete="off" aria-required="true">
+                <div class="crm-wstep" data-wstep="2">
+                    <span class="crm-wdot">2</span>
+                    <span class="crm-wlabel">Suivi</span>
                 </div>
-                <div id="crm-escales" style="display:contents"></div>
-                <div class="crm-nd crm-add"><button id="crm-add-escale" class="crm-dash" type="button"><svg aria-hidden="true"><use href="#crm-i-plus"/></svg>Ajouter une escale</button></div>
-                <div class="crm-nd">
-                    <label class="crm-lab" for="crm-arrivee">Pays d’arrivée</label>
-                    <input id="crm-arrivee" class="crm-field" type="text" placeholder="Ex. Côte d’Ivoire" autocomplete="off" aria-required="true">
-                </div>
-            </div>
-            <p id="crm-suivi-erreur" class="crm-error" role="alert" hidden></p>
-
-            <div id="crm-prev" class="crm-prev">
-                <div class="crm-cap">Aperçu du suivi</div>
-                <div class="crm-pw">
-                    <button id="crm-px" class="crm-nx" type="button" aria-label="Voir les étapes précédentes" hidden><svg aria-hidden="true"><use href="#crm-i-left"/></svg></button>
-                    <div id="crm-tk" class="crm-tk" role="group" aria-label="Aperçu du suivi"></div>
-                    <button id="crm-nx" class="crm-nx" type="button" aria-label="Voir les étapes suivantes" hidden><svg aria-hidden="true"><use href="#crm-i-right"/></svg></button>
+                <div class="crm-wstep" data-wstep="3">
+                    <span class="crm-wdot">3</span>
+                    <span class="crm-wlabel">Prix spéciaux</span>
                 </div>
             </div>
 
-            <div>
-                <label id="crm-prix-lab" class="crm-lab" for="crm-prix">Prix par kilo</label>
-                <div class="crm-prix-row">
-                    <div class="crm-inp"><input id="crm-prix" type="number" inputmode="decimal" min="0" step="any" placeholder="Ex. 12" aria-required="true" required></div>
-                    <div id="crm-devise-selector"></div>
+            <!-- Etape 1 : le service (nom, transport, duree, prix + devise). -->
+            <div class="crm-step active" id="crm-step-1" data-step="1">
+                <div>
+                    <label class="crm-lab" for="crm-nom">Nom du service</label>
+                    <input id="crm-nom" class="crm-field" type="text" placeholder="Ex. Express" autocomplete="off" aria-required="true" required>
+                    <p id="crm-nom-erreur" class="crm-error" role="alert" hidden></p>
                 </div>
-                <input type="hidden" id="crm-devise" value="">
-                <p id="crm-prix-note" class="crm-note" hidden>CBM = mètre cube</p>
-                <p id="crm-prix-erreur" class="crm-error" role="alert" hidden></p>
+
+                <fieldset>
+                    <legend class="crm-lab">Moyen de transport</legend>
+                    <div class="crm-seg">
+                        <label><input type="radio" name="crm-transport" value="avion" checked><span><svg aria-hidden="true"><use href="#crm-i-plane"/></svg>Avion</span></label>
+                        <label><input type="radio" name="crm-transport" value="bateau"><span><svg aria-hidden="true"><use href="#crm-i-ship"/></svg>Bateau</span></label>
+                    </div>
+                </fieldset>
+
+                <div>
+                    <label class="crm-lab" for="crm-duree">Durée</label>
+                    <div class="crm-inp"><input id="crm-duree" type="number" inputmode="numeric" min="0" placeholder="Ex. 5"><span class="crm-sfx">jours</span></div>
+                </div>
+
+                <div>
+                    <label id="crm-prix-lab" class="crm-lab" for="crm-prix">Prix par kilo</label>
+                    <div class="crm-prix-row">
+                        <div class="crm-inp"><input id="crm-prix" type="number" inputmode="decimal" min="0" step="any" placeholder="Ex. 12" aria-required="true" required></div>
+                        <div id="crm-devise-selector"></div>
+                    </div>
+                    <input type="hidden" id="crm-devise" value="">
+                    <p id="crm-prix-note" class="crm-note" hidden>CBM = mètre cube</p>
+                    <p id="crm-prix-erreur" class="crm-error" role="alert" hidden></p>
+                </div>
             </div>
 
-            <div>
-                <label class="crm-lab" for="crm-ref-ouvrir">Types de colis refusés <span class="crm-opt">(optionnel)</span></label>
-                <button type="button" class="refused-trigger crm-ref-trigger" id="crm-ref-ouvrir" aria-haspopup="dialog" aria-expanded="false" aria-controls="crm-ref">
-                    <span id="crm-ref-texte">Choisir les types refusés</span>
-                    <span class="refused-chevron" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="6 9 12 15 18 9"/>
+            <!-- Etape 2 : uniquement le suivi de colis. -->
+            <div class="crm-step" id="crm-step-2" data-step="2" hidden>
+                <h3 class="crm-sec">Suivi de colis</h3>
+                <div class="crm-rt">
+                    <div class="crm-nd">
+                        <label class="crm-lab" for="crm-depart">Pays de départ</label>
+                        <input id="crm-depart" class="crm-field" type="text" placeholder="Ex. Chine" autocomplete="off" aria-required="true">
+                    </div>
+                    <div id="crm-escales" style="display:contents"></div>
+                    <div class="crm-nd crm-add"><button id="crm-add-escale" class="crm-dash" type="button"><svg aria-hidden="true"><use href="#crm-i-plus"/></svg>Ajouter une escale</button></div>
+                    <div class="crm-nd">
+                        <label class="crm-lab" for="crm-arrivee">Pays d’arrivée</label>
+                        <input id="crm-arrivee" class="crm-field" type="text" placeholder="Ex. Côte d’Ivoire" autocomplete="off" aria-required="true">
+                    </div>
+                </div>
+                <p id="crm-suivi-erreur" class="crm-error" role="alert" hidden></p>
+
+                <div id="crm-prev" class="crm-prev">
+                    <div class="crm-cap">Aperçu du suivi</div>
+                    <div class="crm-pw">
+                        <button id="crm-px" class="crm-nx" type="button" aria-label="Voir les étapes précédentes" hidden><svg aria-hidden="true"><use href="#crm-i-left"/></svg></button>
+                        <div id="crm-tk" class="crm-tk" role="group" aria-label="Aperçu du suivi"></div>
+                        <button id="crm-nx" class="crm-nx" type="button" aria-label="Voir les étapes suivantes" hidden><svg aria-hidden="true"><use href="#crm-i-right"/></svg></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Etape 3 : Prix speciaux puis Types de colis refuses, meme disposition que post_trip. -->
+            <div class="crm-step" id="crm-step-3" data-step="3" hidden>
+                <div class="crm-sp-head">
+                    <span class="crm-sp-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                            <line x1="7" y1="7" x2="7.01" y2="7"/>
                         </svg>
                     </span>
-                </button>
+                    <div class="crm-sp-head-txt">
+                        <h2 class="crm-sp-title">Prix spéciaux</h2>
+                        <p class="crm-sp-sub">Des prix différents pour certains types de colis.</p>
+                    </div>
+                </div>
+                <p id="crm-special-erreur" class="crm-error" role="alert" hidden></p>
+
+                <div class="crm-quiz">
+                    <p class="crm-question" id="crm-special-question">Voulez-vous ajouter des prix spéciaux pour certains types de colis ?</p>
+                    <div class="crm-yesno" role="group" aria-labelledby="crm-special-question">
+                        <button type="button" class="crm-pill-btn" id="crm-special-yes" aria-pressed="false">Oui</button>
+                        <button type="button" class="crm-pill-btn" id="crm-special-no" aria-pressed="false">Non</button>
+                    </div>
+                </div>
+
+                <div id="crm-special-panel" hidden>
+                    <div class="crm-sp-group">
+                        <div id="crm-special-rows"></div>
+                        <button type="button" class="crm-add-sp" id="crm-special-add">+ Ajouter un autre prix spécial</button>
+                    </div>
+                </div>
+
+                <hr class="crm-sp-sep">
+
+                <div>
+                    <label class="crm-lab" for="crm-ref-ouvrir">Types de colis refusés <span class="crm-opt">(optionnel)</span></label>
+                    <button type="button" class="refused-trigger crm-ref-trigger" id="crm-ref-ouvrir" aria-haspopup="dialog" aria-expanded="false" aria-controls="crm-ref">
+                        <span id="crm-ref-texte">Choisir les types refusés</span>
+                        <span class="refused-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                        </span>
+                    </button>
+                </div>
+                <p id="crm-form-erreur" class="crm-error" role="alert" hidden></p>
             </div>
-            <p id="crm-form-erreur" class="crm-error" role="alert" hidden></p>
         </form>
 
         <div class="crm-foot">
-            <button id="crm-annuler" class="crm-ghost" type="button">Annuler</button>
-            <button id="crm-enregistrer" class="crm-primary" type="submit" form="crm-svc">Enregistrer</button>
+            <div class="crm-wiz-info">
+                <span id="crm-etape-texte" class="crm-wiz-text">Étape 1 sur 3</span>
+                <div class="crm-wiz-gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="33" aria-label="Progression de l'étape">
+                    <span id="crm-etape-jauge" class="crm-wiz-fill" style="width:33%"></span>
+                </div>
+            </div>
+            <div class="crm-foot-actions">
+                <button id="crm-annuler" class="crm-ghost" type="button">Annuler</button>
+                <button id="crm-retour" class="crm-ghost" type="button" hidden>← Retour</button>
+                <button id="crm-continuer" class="crm-primary" type="button">Continuer →</button>
+                <button id="crm-enregistrer" class="crm-primary" type="submit" form="crm-svc" hidden>Enregistrer</button>
+            </div>
         </div>
     </dialog>
 

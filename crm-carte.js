@@ -62,6 +62,36 @@
         return { montant: montant, detail: symboleDevise(s.devise) + " / " + unite };
     }
 
+    /* Prix speciaux : tableau jsonb d'objets {type, mode, price}, ou ancienne
+       chaine JSON. Meme filtre que la validation du formulaire : type non vide
+       et prix > 0. La bulle montre le nom du colis et son prix dans la devise
+       du service. */
+    function listePrixSpeciaux(s) {
+        var brut = s.special_prices != null ? s.special_prices : s.specialPrices;
+        var liste = [];
+        if (Array.isArray(brut)) liste = brut;
+        else if (typeof brut === "string" && brut.trim()) {
+            try {
+                var parse = JSON.parse(brut);
+                if (Array.isArray(parse)) liste = parse;
+            } catch (_e) { liste = []; }
+        }
+        return liste.filter(function (item) {
+            return item && String(item.type || "").trim() && Number(item.price) > 0;
+        }).map(function (item) {
+            return {
+                type: String(item.type).trim(),
+                mode: item.mode === "qty" ? "qty" : "kilo",
+                price: Number(item.price)
+            };
+        });
+    }
+
+    function textePrixSpecial(item, devise) {
+        var montant = Number.isFinite(item.price) ? String(item.price).replace(".", ",") : String(item.price);
+        return item.type + " : " + montant + " " + symboleDevise(devise);
+    }
+
     /* Meme regle que l'apercu du formulaire : la fleche droite reste tant
        qu'il reste du contenu a droite, la fleche gauche apparait des qu'on
        a defile ; les deux disparaissent si tout tient dans la largeur. */
@@ -159,14 +189,24 @@
         }
         article.appendChild(r1);
 
-        // Ligne 2 : trajet depart -> arrivee.
+        // Ligne 2 : trajet depart -> arrivee, avec la duree en face sur la droite
+        // (juste sous le prix). Les autres pastilles restent en dessous.
         var depart = s.depart_pays || "Départ";
         var arrivee = s.arrivee_pays || "Arrivée";
         var route = el("div", "crm-svc-route");
         route.appendChild(el("span", "", depart));
         route.appendChild(icone("arrowR"));
         route.appendChild(el("span", "", arrivee));
-        article.appendChild(route);
+        var routeLigne = el("div", "crm-svc-route-row");
+        routeLigne.appendChild(route);
+        var duree = texteDuree(s);
+        if (duree) {
+            var chipDuree = el("span", "crm-svc-chip crm-svc-duree");
+            chipDuree.appendChild(icone("clock"));
+            chipDuree.appendChild(document.createTextNode(duree));
+            routeLigne.appendChild(chipDuree);
+        }
+        article.appendChild(routeLigne);
 
         var escales = Array.isArray(s.escales) ? s.escales.filter(function (e) { return e && e.nom; }) : [];
 
@@ -182,25 +222,21 @@
         }
         refuses = refuses.map(function (x) { return String(x == null ? "" : x).trim(); }).filter(Boolean);
 
-        // Ligne 3 : pastilles duree, escales puis colis refuses.
-        // Chaque pastille ouvre / ferme son propre panneau ; le panneau des
-        // colis refuses est TOUJOURS place apres celui des escales dans le DOM
-        // (donc en dessous quand les deux sont ouverts, et juste sous les
-        // pastilles quand les escales sont repliees).
+        var prixSpeciaux = listePrixSpeciaux(s);
+
+        // Ligne 3 : pastilles escales, colis refuses puis prix speciaux, alignees
+        // a droite. Chaque pastille ouvre / ferme son propre panneau. Les panneaux
+        // sont ajoutes dans l'ordre escales -> colis refuses -> prix speciaux :
+        // les prix speciaux sont TOUJOURS en dernier (en bas) quand ils sont ouverts.
         var chips = el("div", "crm-svc-chips");
-        var duree = texteDuree(s);
-        if (duree) {
-            var chipDuree = el("span", "crm-svc-chip");
-            chipDuree.appendChild(icone("clock"));
-            chipDuree.appendChild(document.createTextNode(duree));
-            chips.appendChild(chipDuree);
-        }
         var panneau = null;
         var panneauRef = null;
+        var panneauSp = null;
         var ouvertEsc = false;
         var ouvertRef = false;
+        var ouvertSp = false;
         var majOuvert = function () {
-            article.classList.toggle("crm-svc-open", ouvertEsc || ouvertRef);
+            article.classList.toggle("crm-svc-open", ouvertEsc || ouvertRef || ouvertSp);
         };
         if (escales.length) {
             var n = escales.length;
@@ -253,9 +289,34 @@
             });
             chips.appendChild(boutonRef);
         }
+        if (prixSpeciaux.length) {
+            var ns = prixSpeciaux.length;
+            var boutonSp = el("button", "crm-svc-chip crm-svc-more crm-svc-sp-chip");
+            boutonSp.type = "button";
+            boutonSp.setAttribute("aria-expanded", "false");
+            boutonSp.appendChild(document.createTextNode(ns + (ns > 1 ? " prix spéciaux" : " prix spécial")));
+            boutonSp.appendChild(icone("down"));
+            panneauSp = el("div", "crm-svc-prev crm-svc-sp-prev");
+            panneauSp.hidden = true;
+            var bullesSp = el("div", "crm-svc-ref-bulles crm-svc-sp-bulles");
+            prixSpeciaux.forEach(function (item) {
+                bullesSp.appendChild(el("span", "crm-svc-ref-bulle crm-svc-sp-bulle", textePrixSpecial(item, s.devise)));
+            });
+            panneauSp.appendChild(bullesSp);
+            boutonSp.addEventListener("click", function () {
+                var ouvert = boutonSp.getAttribute("aria-expanded") !== "true";
+                boutonSp.setAttribute("aria-expanded", String(ouvert));
+                panneauSp.hidden = !ouvert;
+                ouvertSp = ouvert;
+                majOuvert();
+                boutonSp.replaceChild(icone(ouvert ? "up" : "down"), boutonSp.querySelector("svg"));
+            });
+            chips.appendChild(boutonSp);
+        }
         if (chips.children.length) article.appendChild(chips);
         if (panneau) article.appendChild(panneau);
         if (panneauRef) article.appendChild(panneauRef);
+        if (panneauSp) article.appendChild(panneauSp);
 
         // Actions (page de gestion seulement, jamais sur la page client).
         if (o.actions) {
