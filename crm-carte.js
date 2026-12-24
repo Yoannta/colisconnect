@@ -348,8 +348,10 @@
             var contacter = el("button", "crm-svc-btn crm-svc-contact");
             contacter.type = "button";
             contacter.appendChild(icone("chat"));
-            contacter.appendChild(document.createTextNode("Contacter"));
-            contacter.setAttribute("aria-label", "Contacter le cargo au sujet du service " + (s.nom || ""));
+            // Profil cargo : le client interesse envoie une requete pre-remplie
+            // (modale « Qu'est-ce que vous voulez envoyer ? ») plutot qu'un message vide.
+            contacter.appendChild(document.createTextNode("Je suis intéressé"));
+            contacter.setAttribute("aria-label", "Je suis intéressé par le service " + (s.nom || ""));
             if (o.contactDisabled) {
                 contacter.disabled = true;
                 contacter.setAttribute("aria-disabled", "true");

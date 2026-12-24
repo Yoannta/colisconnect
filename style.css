@@ -22380,3 +22380,150 @@ body.dashboard-page .cargo-crm-btn svg { flex-shrink: 0; }
         padding: 12px 14px;
     }
 }
+
+/* ============================================================
+   24/12/2026 — « Je suis intéressé » sur le profil cargo + carte
+   de service épinglée dans le chat (message rédigé par LIA).
+   ============================================================ */
+
+/* Popup « Je suis intéressé » (profil.html) */
+.interet-card {
+    max-width: 440px;
+    width: 92vw;
+    background: #14110c;
+    border-color: #3a3222;
+}
+.interet-card h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    line-height: 1.15;
+    color: #f2ece1;
+}
+.interet-service {
+    margin: 0 0 12px;
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: #c8c1b4;
+}
+.interet-service strong { color: #ffca63; }
+.interet-card label {
+    display: block;
+    margin: 12px 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #e6dfd3;
+}
+.interet-card textarea,
+.interet-card input[type="number"] {
+    width: 100%;
+    box-sizing: border-box;
+    background: #17130c;
+    border: 1px solid #3a3222;
+    border-radius: 12px;
+    color: #f2ece1;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.4;
+    padding: 12px;
+}
+.interet-card textarea { resize: vertical; min-height: 88px; }
+.interet-card textarea::placeholder,
+.interet-card input[type="number"]::placeholder { color: #8c8474; }
+.interet-card textarea:focus,
+.interet-card input[type="number"]:focus {
+    outline: none;
+    border-color: #ffb347;
+    box-shadow: 0 0 0 3px rgba(255, 179, 71, 0.15);
+}
+.interet-kilos-row { display: flex; align-items: center; gap: 8px; }
+.interet-kilos-row input { flex: 1 1 auto; min-width: 0; height: 48px; }
+.interet-kilos-row input:disabled { opacity: 0.45; }
+.interet-sais-pas {
+    flex: 0 0 auto;
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: 12px;
+    border: 1px solid #6b5a3a;
+    background: transparent;
+    color: #ffca63;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+}
+.interet-sais-pas:hover { background: rgba(255, 179, 71, 0.10); }
+.interet-sais-pas.actif { background: #ffb347; color: #1c1400; border-color: #ffb347; }
+.interet-erreur { margin: 10px 0 0; color: #ff8a7a; font-size: 13px; line-height: 1.35; }
+.interet-actions { display: flex; gap: 10px; margin-top: 16px; }
+.interet-actions .btn { min-height: 48px; border-radius: 12px; }
+.interet-actions .interet-annuler { flex: 0 0 auto; padding: 0 16px; }
+.interet-actions .interet-envoyer { flex: 1 1 auto; }
+@media (max-width: 420px) {
+    .interet-actions { flex-direction: column-reverse; }
+    .interet-actions .interet-annuler { width: 100%; }
+}
+
+/* Message « Je suis intéressé » : carte du service épinglée AU-DESSUS du texte */
+.chat-bubble-service { max-width: min(320px, 78%); padding: 10px 12px 8px; }
+.chat-service-quote {
+    display: block;
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.chat-service-quote:focus-visible { outline: 2px solid #ffb347; outline-offset: 2px; border-radius: 14px; }
+.chat-service-mini {
+    display: block;
+    position: relative;
+    width: 180px;
+    max-width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+.chat-service-mini-inner {
+    display: block;
+    width: 300px;
+    transform-origin: top left;
+    pointer-events: none;
+}
+.chat-service-mini-inner .crm-svc { border-radius: 14px; box-shadow: none; }
+.chat-service-quote-cap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    opacity: 0.82;
+}
+.chat-service-quote:hover .chat-service-quote-cap,
+.chat-service-quote:focus-visible .chat-service-quote-cap { opacity: 1; text-decoration: underline; }
+.chat-service-msg-text { white-space: pre-wrap; }
+
+/* Modale « carte du service épinglée » (chat.html) */
+.chat-service-modal-card {
+    max-width: 470px;
+    width: 92vw;
+    background: #0d0c0a;
+    border-color: #3a3222;
+    padding: 16px;
+}
+.chat-service-modal-card h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    line-height: 1.15;
+    color: #f2ece1;
+}
+.chat-service-modal-sous { margin: 0 0 12px; font-size: 13px; line-height: 1.4; color: #b1ada6; }
+.chat-service-modal-carte .crm-svc { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35); }

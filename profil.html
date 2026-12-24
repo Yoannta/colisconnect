@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/flag-icons/css/flag-icons.min.css">
-  <link rel="stylesheet" href="style.css?v=20261220a">
+  <link rel="stylesheet" href="style.css?v=20261224a">
   <link rel="stylesheet" href="results-refonte.css?v=20261219a">
   <link rel="stylesheet" href="profil.css?v=7">
   <link rel="stylesheet" href="crm.css?v=20261224b">
@@ -22,8 +22,8 @@
   <script defer src="devise.js?v=3"></script>
   <script defer src="offer-card.js?v=20261208b"></script>
   <script defer src="results-card.js?v=20261208a"></script>
-  <script defer src="crm-carte.js?v=20261222a"></script>
-  <script defer src="profil-voyageur.js?v=21"></script>
+  <script defer src="crm-carte.js?v=20261224a"></script>
+  <script defer src="profil-voyageur.js?v=20261224a"></script>
 </head>
 <body class="home-page results-page">
   <div id="site-header-root"></div>
@@ -69,6 +69,32 @@
       <button type="button" class="btn primary litige-envoyer" id="litige-envoyer">Envoyer le signalement</button>
       <p class="litige-note">Ce message n'est lu que par l'équipe ColisConnect. Il n'apparaît jamais
         sur le profil.</p>
+    </div>
+  </div>
+
+  <!-- POPUP « JE SUIS INTERESSE » : le client decrit ce qu'il veut envoyer et
+       le poids (ou « Je ne sais pas »). L'envoi cree la conversation avec le
+       cargo et epingle la carte du service au-dessus du message redige par LIA. -->
+  <div id="interet-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="interet-titre">
+    <div class="modal-card interet-card">
+      <button class="close-modal" id="interet-fermer" type="button" aria-label="Fermer">×</button>
+      <h2 id="interet-titre">Je suis intéressé</h2>
+      <p class="interet-service">Service : <strong id="interet-service"></strong></p>
+      <form id="interet-form" novalidate>
+        <label for="interet-objet">Qu’est-ce que vous voulez envoyer ?</label>
+        <textarea id="interet-objet" rows="3" maxlength="500"
+          placeholder="Ex. Des vêtements, deux cartons de chaussures…"></textarea>
+        <label for="interet-kilos">Environ combien de kilos ?</label>
+        <div class="interet-kilos-row">
+          <input id="interet-kilos" type="number" inputmode="decimal" min="0" step="any" placeholder="Ex. 5">
+          <button type="button" class="interet-sais-pas" id="interet-sais-pas" aria-pressed="false">Je ne sais pas</button>
+        </div>
+        <p id="interet-erreur" class="interet-erreur" role="alert" hidden></p>
+        <div class="interet-actions">
+          <button type="button" class="btn ghost interet-annuler" id="interet-annuler">Annuler</button>
+          <button type="submit" class="btn primary interet-envoyer" id="interet-envoyer">Envoyer ma requête</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -24,7 +24,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
         rel="stylesheet">
     <!-- Design « Obsidian Luxe / Gold Light » : même feuille de style que results.html -->
-    <link rel="stylesheet" href="style.css?v=20261220a">
+    <link rel="stylesheet" href="style.css?v=20261224a">
+    <!-- Carte de service epinglee (message « Je suis interesse ») : memes styles
+         et meme composant que le CRM / le profil cargo. -->
+    <link rel="stylesheet" href="crm.css?v=20261224b">
 
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="supabase-init.js?v=2"></script>
@@ -39,9 +42,10 @@
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="pinceau.js?v=20261015b"></script>
     <script defer src="devise.js?v=2"></script>
+    <script defer src="crm-carte.js?v=20261224a"></script>
     <script defer src="admin-banner.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <script defer src="chat.js?v=20261214a"></script>
+    <script defer src="chat.js?v=20261224a"></script>
 </head>
 
 <body class="chat-page">
@@ -234,6 +238,17 @@
                 </button>
             </form>
         </section>
+        </div>
+    </div>
+
+    <!-- CARTE DU SERVICE EPINGLEE : s'ouvre en grand au clic sur la miniature
+         au-dessus d'un message « Je suis interesse ». -->
+    <div id="chat-service-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="chat-service-modal-titre">
+        <div class="modal-card chat-service-modal-card">
+            <button class="close-modal" id="chat-service-modal-fermer" type="button" aria-label="Fermer">×</button>
+            <h2 id="chat-service-modal-titre">Service épinglé</h2>
+            <p id="chat-service-modal-sous" class="chat-service-modal-sous"></p>
+            <div id="chat-service-modal-card" class="chat-service-modal-carte"></div>
         </div>
     </div>
 

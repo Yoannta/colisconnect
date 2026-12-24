@@ -87,6 +87,7 @@
     if (!sb) { messageErreur("Connexion indisponible. Rechargez la page."); return; }
 
     // La lecture des profils est réservée aux membres connectés (règle du site).
+    let sessionCourante = null;
     if (!demo) {
       try {
         const { data: { session } } = await sb.auth.getSession();
@@ -95,6 +96,7 @@
             '<br><br><a class="profil-retour" href="auth.html">Se connecter</a></div>';
           return;
         }
+        sessionCourante = session;
       } catch (e) { /* on continue : la lecture tranchera */ }
     }
 
@@ -328,12 +330,215 @@
     if (listeServices) {
       if (window.CCCRarte && typeof window.CCCRarte.creer === "function") {
         servicesCargo.forEach((s) => listeServices.appendChild(window.CCCRarte.creer(s, {
-          onContact: function () { ouvrirDiscussion(voyage ? voyage.id : ""); },
-          contactDisabled: !voyage
+          onContact: function () { ouvrirInteret(s); },
+          contactDisabled: !sessionCourante || (sessionCourante.user && String(sessionCourante.user.id) === String(id))
         })));
       } else {
         listeServices.innerHTML = '<div class="profil-vide">Impossible d\'afficher les services pour le moment.</div>';
       }
+    }
+
+    // --- « Je suis intéressé » : modale de requête + fil de chat avec le cargo ---
+    // Le client décrit ce qu'il veut envoyer et le poids (ou « Je ne sais pas »).
+    // L'envoi : LIA reformule la demande (Edge Function reformuler-requete, repli
+    // fidèle si l'IA manque), un fil sans offre est créé/réutilisé avec le cargo,
+    // et le premier message porte la carte du service dans son contexte (epinglée).
+    let serviceInteret = null;
+    let kilosInconnu = false;
+    let envoiInteretEnCours = false;
+    const modalInteret = document.getElementById("interet-modal");
+    const formInteret = document.getElementById("interet-form");
+    const champObjet = document.getElementById("interet-objet");
+    const champKilos = document.getElementById("interet-kilos");
+    const boutonSaisPas = document.getElementById("interet-sais-pas");
+    const erreurInteret = document.getElementById("interet-erreur");
+    const boutonEnvoyerInteret = document.getElementById("interet-envoyer");
+
+    function erreurInteretAfficher(message) {
+      if (!erreurInteret) return;
+      erreurInteret.textContent = message || "";
+      erreurInteret.hidden = !message;
+    }
+
+    function majBoutonSaisPas() {
+      if (!boutonSaisPas || !champKilos) return;
+      boutonSaisPas.classList.toggle("actif", kilosInconnu);
+      boutonSaisPas.setAttribute("aria-pressed", kilosInconnu ? "true" : "false");
+      champKilos.disabled = kilosInconnu;
+      if (kilosInconnu) champKilos.value = "";
+    }
+
+    function instantaneService(s) {
+      const copie = (v) => {
+        try { return JSON.parse(JSON.stringify(v == null ? [] : v)); } catch (e) { return []; }
+      };
+      return {
+        id: s.id,
+        nom: s.nom || "",
+        transport: s.transport === "bateau" ? "bateau" : "avion",
+        duree_jours: s.duree_jours != null ? s.duree_jours : null,
+        depart_pays: s.depart_pays || "",
+        escales: copie(s.escales),
+        arrivee_pays: s.arrivee_pays || "",
+        prix: s.prix != null ? s.prix : null,
+        devise: s.devise || "",
+        unite_prix: s.unite_prix || "kilo",
+        colis_refuses: copie(s.colis_refuses),
+        special_prices: copie(s.special_prices)
+      };
+    }
+
+    function texteRequeteRepli(service, texte, kilos) {
+      const nom = String(service.nom || "sans nom").trim();
+      const depart = String(service.depart_pays || "départ").trim();
+      const arrivee = String(service.arrivee_pays || "arrivée").trim();
+      const demande = String(texte || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
+      const poids = (kilos !== null && kilos > 0)
+        ? " Environ " + String(kilos).replace(".", ",") + " kg." : "";
+      return "Sur votre service « " + nom + " » pour le trajet " + depart + " → " + arrivee +
+        ", ce client veut envoyer : " + demande + "." + poids;
+    }
+
+    async function texteRequeteReformule(service, texte, kilos) {
+      const repli = texteRequeteRepli(service, texte, kilos);
+      try {
+        if (!sb.functions || typeof sb.functions.invoke !== "function") return repli;
+        const res = await sb.functions.invoke("reformuler-requete", {
+          body: { service: instantaneService(service), texte: texte, kilos: kilos }
+        });
+        if (res && !res.error && res.data && typeof res.data.text === "string" && res.data.text.trim()) {
+          return res.data.text.trim();
+        }
+      } catch (e) { console.warn("Reformulation IA indisponible :", e); }
+      return repli;
+    }
+
+    function ouvrirInteret(service) {
+      if (!modalInteret || !formInteret) return;
+      if (!sessionCourante || !sessionCourante.user) { window.location.href = "auth.html"; return; }
+      serviceInteret = service || null;
+      kilosInconnu = false;
+      envoiInteretEnCours = false;
+      formInteret.reset();
+      majBoutonSaisPas();
+      erreurInteretAfficher("");
+      const nomService = document.getElementById("interet-service");
+      if (nomService) nomService.textContent = (service && service.nom) || "ce service";
+      if (boutonEnvoyerInteret) {
+        boutonEnvoyerInteret.disabled = false;
+        boutonEnvoyerInteret.textContent = "Envoyer ma requête";
+      }
+      modalInteret.classList.remove("hidden");
+      window.setTimeout(function () { if (champObjet) champObjet.focus(); }, 30);
+    }
+
+    function fermerInteret() {
+      if (modalInteret) modalInteret.classList.add("hidden");
+    }
+
+    async function envoyerInteret(ev) {
+      if (ev) ev.preventDefault();
+      if (envoiInteretEnCours || !serviceInteret || !sessionCourante || !sessionCourante.user) return;
+      erreurInteretAfficher("");
+      const objet = String(champObjet && champObjet.value || "").trim();
+      if (!objet) {
+        erreurInteretAfficher("Dites-nous ce que vous voulez envoyer.");
+        if (champObjet) champObjet.focus();
+        return;
+      }
+      let kilos = null;
+      if (!kilosInconnu) {
+        const brut = String(champKilos && champKilos.value || "").trim().replace(",", ".");
+        const n = Number(brut);
+        if (!brut || !Number.isFinite(n) || n <= 0) {
+          erreurInteretAfficher("Indiquez le nombre de kilos (ou cliquez sur « Je ne sais pas »).");
+          if (champKilos) champKilos.focus();
+          return;
+        }
+        kilos = n;
+      }
+      envoiInteretEnCours = true;
+      if (boutonEnvoyerInteret) {
+        boutonEnvoyerInteret.disabled = true;
+        boutonEnvoyerInteret.textContent = "Envoi…";
+      }
+      try {
+        const moi = sessionCourante.user.id;
+        if (String(moi) === String(id)) throw new Error("C'est votre propre profil.");
+        const service = instantaneService(serviceInteret);
+        const texte = await texteRequeteReformule(serviceInteret, objet, kilos);
+
+        // Un seul fil par paire client/cargo tant qu'aucune offre n'est liee :
+        // on reutilise le fil existant, sinon on le cree.
+        const { data: existants, error: errFil } = await sb.from("chat_threads")
+          .select("id")
+          .eq("user_id", moi)
+          .eq("offer_owner_id", id)
+          .is("offer_id", null)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (errFil) throw errFil;
+        let fil = Array.isArray(existants) && existants.length ? existants[0] : null;
+        if (!fil) {
+          const { data: cree, error: errCree } = await sb.from("chat_threads").insert([{
+            user_id: moi,
+            offer_owner_id: id,
+            offer_id: null,
+            reservation_id: null
+          }]).select("id").single();
+          if (errCree) throw errCree;
+          fil = cree;
+        }
+        if (!fil || !fil.id) throw new Error("Conversation introuvable");
+
+        const contexte = {
+          kind: "service",
+          service: service,
+          kilos: kilos,
+          kilos_inconnu: !!kilosInconnu,
+          texte_client: objet
+        };
+        const { error: errMsg } = await sb.from("chat_messages").insert({
+          thread_id: fil.id,
+          sender_user_id: moi,
+          sender_type: "user",
+          text: texte,
+          context: contexte
+        });
+        if (errMsg) throw errMsg;
+
+        fermerInteret();
+        window.location.href = "chat.html?id=" + encodeURIComponent(String(fil.id));
+      } catch (e) {
+        console.error("Envoi de la requête impossible :", e);
+        erreurInteretAfficher("Impossible d'envoyer votre requête pour le moment. Réessayez.");
+        envoiInteretEnCours = false;
+        if (boutonEnvoyerInteret) {
+          boutonEnvoyerInteret.disabled = false;
+          boutonEnvoyerInteret.textContent = "Envoyer ma requête";
+        }
+      }
+    }
+
+    if (formInteret && !formInteret.dataset.branche) {
+      formInteret.dataset.branche = "1";
+      formInteret.addEventListener("submit", envoyerInteret);
+      boutonSaisPas?.addEventListener("click", function () {
+        kilosInconnu = !kilosInconnu;
+        majBoutonSaisPas();
+        erreurInteretAfficher("");
+        if (!kilosInconnu && champKilos) champKilos.focus();
+      });
+      champKilos?.addEventListener("input", function () { erreurInteretAfficher(""); });
+      champObjet?.addEventListener("input", function () { erreurInteretAfficher(""); });
+      document.getElementById("interet-fermer")?.addEventListener("click", fermerInteret);
+      document.getElementById("interet-annuler")?.addEventListener("click", fermerInteret);
+      modalInteret?.addEventListener("click", function (ev) {
+        if (ev.target === modalInteret) fermerInteret();
+      });
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && modalInteret && !modalInteret.classList.contains("hidden")) fermerInteret();
+      });
     }
 
     // --- accordéons du profil : fermés par défaut, ouverts / fermés au clic ---

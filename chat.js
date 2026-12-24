@@ -275,6 +275,89 @@
         return "traveler";
     }
 
+    // Contexte epingle d'un message (message « Je suis interesse » depuis un
+    // service du profil cargo) : { kind:"service", service:{...}, kilos }.
+    function lireContexteMessage(msg) {
+        let ctx = msg ? (msg.context !== undefined ? msg.context : msg.contexte) : null;
+        if (typeof ctx === "string") {
+            try { ctx = JSON.parse(ctx); } catch { return null; }
+        }
+        return ctx && typeof ctx === "object" && !Array.isArray(ctx) ? ctx : null;
+    }
+
+    function echelleMiniCarte() { return 0.6; }
+
+    // Miniature de la carte du service epinglee au-dessus du texte + clic pour agrandir.
+    function htmlEpinglageService(msg) {
+        const ctx = lireContexteMessage(msg);
+        if (!ctx || ctx.kind !== "service" || !ctx.service) return "";
+        const nom = window.CCCommon.escapeHtml(String(ctx.service.nom || "Service"));
+        const cle = window.CCCommon.escapeHtml(String(msg.id || ""));
+        return `<button type="button" class="chat-service-quote" data-service-quote="${cle}" aria-label="Voir la carte du service ${nom}">
+    <span class="chat-service-mini"><span class="chat-service-mini-inner"></span></span>
+    <span class="chat-service-quote-cap">Service épinglé · voir la carte</span>
+</button>`;
+    }
+
+    // Remplit chaque miniature avec la VRAIE carte CCCRarte (meme rendu que le
+    // profil / le CRM), reduite a 50 %, et branche le clic sur la modale.
+    function monterApercusServices(rows) {
+        if (!els.messagesList) return;
+        const parId = {};
+        (Array.isArray(rows) ? rows : []).forEach((m) => {
+            if (m && m.id !== undefined && m.id !== null) parId[String(m.id)] = m;
+        });
+        els.messagesList.querySelectorAll("[data-service-quote]").forEach((bouton) => {
+            const msg = parId[bouton.getAttribute("data-service-quote") || ""];
+            const ctx = lireContexteMessage(msg);
+            const mini = bouton.querySelector(".chat-service-mini");
+            const inner = bouton.querySelector(".chat-service-mini-inner");
+            if (!ctx || !ctx.service || !mini || !inner) return;
+            if (window.CCCRarte && typeof window.CCCRarte.creer === "function") {
+                try {
+                    const carte = window.CCCRarte.creer(ctx.service, {});
+                    inner.appendChild(carte);
+                    const echelle = echelleMiniCarte();
+                    inner.style.transform = "scale(" + echelle + ")";
+                    const poserHauteur = () => {
+                        const h = carte.getBoundingClientRect().height;
+                        if (h > 0) mini.style.height = Math.ceil(h * echelle) + "px";
+                    };
+                    poserHauteur();
+                    if (window.requestAnimationFrame) window.requestAnimationFrame(poserHauteur);
+                } catch (e) { console.warn("Mini-carte service indisponible:", e); }
+            }
+            bouton.addEventListener("click", () => ouvrirCarteService(ctx));
+        });
+    }
+
+    function ouvrirCarteService(ctx) {
+        const modal = document.getElementById("chat-service-modal");
+        const hote = document.getElementById("chat-service-modal-card");
+        const sous = document.getElementById("chat-service-modal-sous");
+        if (!modal || !hote) return;
+        hote.innerHTML = "";
+        if (ctx && ctx.service && window.CCCRarte && typeof window.CCCRarte.creer === "function") {
+            hote.appendChild(window.CCCRarte.creer(ctx.service, {}));
+        } else {
+            hote.textContent = "Carte du service indisponible.";
+        }
+        if (sous) {
+            const kg = Number(ctx && ctx.kilos);
+            let detail = "Carte épinglée par le client";
+            if (Number.isFinite(kg) && kg > 0) detail += " · Environ " + String(kg).replace(".", ",") + " kg";
+            else if (ctx && ctx.kilos_inconnu) detail += " · Poids non précisé";
+            sous.textContent = detail;
+        }
+        modal.classList.remove("hidden");
+        document.getElementById("chat-service-modal-fermer")?.focus();
+    }
+
+    function fermerCarteService() {
+        const modal = document.getElementById("chat-service-modal");
+        if (modal) modal.classList.add("hidden");
+    }
+
     function renderMessages(messages) {
         if (!els.messagesList) return;
         const rows = Array.isArray(messages) ? messages : [];
@@ -282,6 +365,7 @@
             els.messagesList.innerHTML = '<div class="chat-no-messages"><span>💬</span>Pas encore de messages.<br><small>Commencez la conversation !</small></div>';
         } else {
             els.messagesList.innerHTML = rows.map(renderSingleMessage).join("\n");
+            monterApercusServices(rows);
             els.messagesList.scrollTop = els.messagesList.scrollHeight;
         }
         state.messages = rows;
@@ -345,6 +429,18 @@
 
         const side = sender === "user" ? "chat-msg-right" : "chat-msg-left";
         const bubbleCss = sender === "user" ? "chat-bubble-user" : "chat-bubble-traveler";
+        // Message « Je suis intéressé » : la carte du service est épinglée en
+        // miniature AU-DESSUS du texte (style réponse WhatsApp), des deux côtés.
+        const epingle = htmlEpinglageService(msg);
+        if (epingle) {
+            return `<div class="chat-msg-row ${side}">
+    <div class="${bubbleCss} chat-bubble-service">
+        ${epingle}
+        <div class="chat-service-msg-text">${window.CCCommon.escapeHtml(msg.text || "")}</div>
+        ${timeStr ? `<span class="chat-msg-time">${timeStr}</span>` : ""}
+    </div>
+</div>`;
+        }
         return `<div class="chat-msg-row ${side}">
     <div class="${bubbleCss}">
         ${window.CCCommon.escapeHtml(msg.text || "")}
@@ -1546,6 +1642,15 @@
 
         els.messageForm?.addEventListener("submit", (event) => {
             submitMessage(event).catch((error) => alert(error.message || "Envoi impossible."));
+        });
+
+        // Modale « carte du service epinglee » : croix, fond, Echap.
+        document.getElementById("chat-service-modal-fermer")?.addEventListener("click", fermerCarteService);
+        document.getElementById("chat-service-modal")?.addEventListener("click", (event) => {
+            if (event.target === event.currentTarget) fermerCarteService();
+        });
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") fermerCarteService();
         });
 
         // Surveillance de la frappe (couche 2) : le moderateur classique peut faire
