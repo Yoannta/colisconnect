@@ -394,30 +394,34 @@ body.crm-page .crm-empty {
 
 .crm-svc-route svg { width: 16px; height: 16px; color: #d29a22; }
 
-/* Trajet a gauche, duree en face a droite (juste sous le prix). */
+/* Trajet puis duree collee juste apres (meme ligne, cote a cote).
+   Avant la duree etait poussee a l'extreme droite sous le prix : elle se
+   perdait sur l'image de planete et semblait coupee du trajet. */
 .crm-svc-route-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 8px;
     flex-wrap: wrap;
     min-width: 0;
 }
 
 .crm-svc-route-row .crm-svc-route {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
 }
 
 .crm-svc-route-row .crm-svc-duree {
     flex: 0 0 auto;
-    margin-left: auto;
+    margin-left: 0;
 }
 
+/* Retour a la ligne apres la duree : les pastilles repartent a gauche,
+   dans l'ordre escales > colis refuses > prix speciaux. */
 .crm-svc-chips {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 8px;
     flex-wrap: wrap;
 }
@@ -447,6 +451,29 @@ button.crm-svc-chip[aria-expanded="true"] {
 }
 
 button.crm-svc-chip[aria-expanded="true"] svg { color: var(--crm-amber); }
+
+/* Colis refuses : pastille rouge, habillage du bouton Supprimer (.crm-svc-del),
+   pour signaler d'un coup d'oeil ce que le cargo refuse. */
+button.crm-svc-ref-chip {
+    border-color: rgba(255, 125, 125, 0.45);
+    color: var(--crm-danger);
+    background: rgba(255, 125, 125, 0.03);
+}
+
+button.crm-svc-ref-chip svg { color: var(--crm-danger); }
+
+button.crm-svc-ref-chip:hover {
+    border-color: rgba(255, 125, 125, 0.75);
+    background: rgba(255, 125, 125, 0.10);
+}
+
+button.crm-svc-ref-chip[aria-expanded="true"] {
+    border-color: var(--crm-danger);
+    color: var(--crm-danger);
+    background: rgba(255, 125, 125, 0.12);
+}
+
+button.crm-svc-ref-chip[aria-expanded="true"] svg { color: var(--crm-danger); }
 
 .crm-svc-prev {
     padding-top: 12px;
