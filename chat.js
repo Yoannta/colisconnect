@@ -285,6 +285,51 @@
         return ctx && typeof ctx === "object" && !Array.isArray(ctx) ? ctx : null;
     }
 
+    // ---- Reservation d'un fil « service » (contact depuis le profil cargo) ----
+    // Un fil ouvert par « Je suis interesse » nait sans offre ni reservation
+    // (profil-voyageur.js). Sans reservation, le bouton « Valider ma reservation »
+    // restait masque (updatePaymentButtonVisibility exige hasReservation) et le
+    // paiement n'avait aucun identifiant. On cree donc la reservation (offer_id
+    // null, comme le pont by-offer le fait pour les offres) et on la rattache au
+    // fil, uniquement cote client : le cargo/voyageur ne la cree jamais.
+    function filEstContactService(messages) {
+        return (Array.isArray(messages) ? messages : []).some((m) => {
+            const ctx = lireContexteMessage(m);
+            return !!(ctx && ctx.kind === "service");
+        });
+    }
+
+    async function assurerReservationFilService(thread, messages) {
+        if (!thread || !window.ccSupabase || !state.userId) return false;
+        if (thread.isOfferOwner) return false;                          // jamais cote cargo/voyageur
+        if (String(thread.user_id || "") !== String(state.userId)) return false;
+        if (thread.reservation?.id || thread.reservation_id || thread.reservationId) return false;
+        if (!filEstContactService(messages)) return false;              // pas les fils demande
+        try {
+            const { data: res, error: rErr } = await window.ccSupabase
+                .from("reservations")
+                .insert({ user_id: state.userId, offer_id: null, status: "pending" })
+                .select("id, status, kg, total_amount")
+                .single();
+            if (rErr) throw rErr;
+            if (!res || !res.id) throw new Error("Reservation non creee");
+            const { error: tErr } = await window.ccSupabase
+                .from("chat_threads")
+                .update({ reservation_id: res.id })
+                .eq("id", thread.id)
+                .eq("user_id", state.userId)
+                .select("id");
+            if (tErr) throw tErr;
+            thread.reservation = res;
+            thread.reservation_id = res.id;
+            thread.status = String(res.status || "pending");
+            return true;
+        } catch (e) {
+            console.warn("Reservation du fil service impossible :", e);
+            return false;
+        }
+    }
+
     function echelleMiniCarte() { return 0.6; }
 
     // Miniature de la carte du service epinglee au-dessus du texte + clic pour agrandir.
@@ -1039,6 +1084,14 @@
             const messages = await window.CCCommon.api(`/api/conversations/${encodeURIComponent(threadId)}/messages`);
             if (String(state.activeThreadId) !== String(threadId)) return; // le fil a change entre-temps
             renderMessages(messages);
+            // Fil « service » (contact depuis un profil cargo) sans reservation :
+            // on la cree et on la rattache pour afficher « Valider ma reservation »
+            // cote client (jamais cote cargo/voyageur).
+            if (await assurerReservationFilService(selected, messages)
+                && String(state.activeThreadId) === String(threadId)) {
+                state.activeThreadData = selected;
+                updatePaymentButtonVisibility();
+            }
             // le fil est lu : la pastille rouge disparait et ne revient qu'au prochain message
             await marquerFilLu(threadId);
         } catch (error) {
