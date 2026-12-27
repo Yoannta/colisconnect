@@ -216,6 +216,37 @@
         return Number.isFinite(n) ? n : null;
     }
 
+    /* ---------- Date du prochain depart (champ optionnel du service) ---------- */
+    function dateIsoValide(valeur) {
+        var brut = String(valeur == null ? "" : valeur).trim().slice(0, 10);
+        return /^\d{4}-\d{2}-\d{2}$/.test(brut) ? brut : "";
+    }
+
+    function dateLongueFr(iso) {
+        var brut = dateIsoValide(iso);
+        if (!brut) return "";
+        var d = new Date(brut + "T00:00:00");
+        if (isNaN(d.getTime())) return brut;
+        return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+    }
+
+    // Le bouton affiche la date choisie (ou son libelle par defaut), comme le
+    // declencheur des types de colis refuses qui resume la selection.
+    function majDateProchainDepart() {
+        var input = $("crm-date");
+        var texte = $("crm-date-texte");
+        var bouton = $("crm-date-btn");
+        if (!input || !texte) return;
+        var iso = dateIsoValide(input.value);
+        if (iso) {
+            texte.textContent = "Prochain départ : " + dateLongueFr(iso);
+            bouton?.classList.add("actif");
+        } else {
+            texte.textContent = "Date du prochain départ";
+            bouton?.classList.remove("actif");
+        }
+    }
+
     function afficherErreur(message) {
         var p = $("crm-form-erreur");
         if (!p) return;
@@ -790,6 +821,7 @@
         rendreEscales();
         rendreApercu();
         majPrix();
+        majDateProchainDepart();
     }
 
     function fermerFormulaire() {
@@ -983,7 +1015,7 @@
         try {
             var rep = await window.ccSupabase
                 .from("crm_services")
-                .select("id, nom, transport, duree_jours, depart_pays, escales, arrivee_pays, prix, devise, unite_prix, colis_refuses, special_prices, created_at")
+                .select("id, nom, transport, duree_jours, depart_pays, escales, arrivee_pays, prix, devise, unite_prix, colis_refuses, special_prices, prochain_depart, created_at")
                 .eq("cargo_id", utilisateur.id)
                 .order("created_at", { ascending: true });
             if (rep.error) throw rep.error;
@@ -1007,6 +1039,8 @@
         var radio = document.querySelector('input[name="crm-transport"][value="' + transport + '"]');
         if (radio) radio.checked = true;
         $("crm-duree").value = service.duree_jours != null ? service.duree_jours : "";
+        $("crm-date").value = dateIsoValide(service.prochain_depart);
+        majDateProchainDepart();
         $("crm-depart").value = service.depart_pays || "";
         $("crm-arrivee").value = service.arrivee_pays || "";
         $("crm-prix").value = service.prix != null ? service.prix : "";
@@ -1107,7 +1141,8 @@
             devise: devise || "CAD",
             unite_prix: etat.transport === "avion" ? "kilo" : "CBM",
             colis_refuses: refuses.slice(),
-            special_prices: specialPrices
+            special_prices: specialPrices,
+            prochain_depart: dateIsoValide($("crm-date") && $("crm-date").value) || null
         };
         try {
             var rep;
@@ -1236,6 +1271,26 @@
             marquerPrixInvalide(false);
             afficherErreurPrix("");
             afficherErreur("");
+        });
+
+        // Date du prochain depart : le bouton ouvre le selecteur natif de l'input
+        // date superpose ; la date choisie met le bouton a jour (et la classe
+        // actif). Sans showPicker (vieux navigateur), repli focus + click.
+        $("crm-date-btn")?.addEventListener("click", function () {
+            var input = $("crm-date");
+            if (!input) return;
+            this.setAttribute("aria-expanded", "true");
+            try {
+                if (typeof input.showPicker === "function") input.showPicker();
+                else { input.focus(); input.click(); }
+            } catch (_e) { input.focus(); input.click(); }
+        });
+        $("crm-date")?.addEventListener("change", function () {
+            $("crm-date-btn")?.setAttribute("aria-expanded", "false");
+            majDateProchainDepart();
+        });
+        $("crm-date")?.addEventListener("cancel", function () {
+            $("crm-date-btn")?.setAttribute("aria-expanded", "false");
         });
 
         $("crm-tk")?.addEventListener("scroll", majFleche);

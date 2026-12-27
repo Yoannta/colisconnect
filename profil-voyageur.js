@@ -386,7 +386,8 @@
         devise: s.devise || "",
         unite_prix: s.unite_prix || "kilo",
         colis_refuses: copie(s.colis_refuses),
-        special_prices: copie(s.special_prices)
+        special_prices: copie(s.special_prices),
+        prochain_depart: s.prochain_depart || null
       };
     }
 

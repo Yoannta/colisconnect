@@ -545,6 +545,23 @@ button.crm-svc-ref-chip[aria-expanded="true"] svg { color: var(--crm-danger); }
 .crm-svc-cargo:hover { background: var(--crm-amber-soft); }
 .crm-svc-cargo:active { transform: translateY(1px); }
 
+/* Pastille « Prochain depart » (toujours la derniere des pastilles) : son
+   panneau montre le temps restant. Le compteur reprend .cc3-promo-count
+   (style.css) pour etre identique au decompte de remise des offres ; ici on
+   regle seulement sa taille dans la carte et l'espace autour du libelle. */
+.crm-svc-dep-prev {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+.crm-svc-dep-lab { color: #a9a49d; }
+
+.crm-svc-dep-prev .cc3-promo-count { font-size: 1.23em; }
+
 .crm-svc-contact {
     width: 100%;
     min-height: 44px;
@@ -1758,6 +1775,23 @@ body.crm-page .crm-ref-trigger:focus-visible {
     outline: none;
     border-color: var(--crm-amber);
     box-shadow: 0 0 0 3px rgba(255, 179, 71, 0.20);
+}
+
+/* Champ « Date du prochain depart » : le bouton reprend .crm-ref-trigger ; un
+   input date natif invisible est superpose pour que showPicker() s'ancre sur
+   le bouton. La date choisie passe en ambre (.actif). */
+body.crm-page .crm-date-wrap { position: relative; }
+body.crm-page .crm-date-trigger.actif { color: var(--crm-amber); border-color: var(--crm-amber); }
+body.crm-page .crm-date-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
 }
 
 body.crm-page .refused-chevron { display: inline-flex; flex: 0 0 auto; color: var(--crm-amber); }

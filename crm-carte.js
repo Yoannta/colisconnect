@@ -12,6 +12,54 @@
 
     if (window.CCCRarte) return;
 
+    /* ── Decompte « Prochain depart » ─────────────────────────────────────
+       Meme format et meme style que le decompte de remise des offres
+       (offer-card.js, .cc3-promo-count), mais la minuterie vit ici :
+       offer-card.js n'est charge que sur dashboard/results/profil, pas sur
+       crm.html, crm-client.html ni chat.html. A l'expiration, la pastille
+       ET son panneau disparaissent (plus de pastille jusqu'a une autre date). */
+    var DEPART_SELECTOR = "[data-cc-depart-until]";
+
+    function departRemaining(untilMs) {
+        var reste = Number(untilMs) - Date.now();
+        if (!isFinite(reste) || reste <= 0) return null;
+        var total = Math.floor(reste / 1000);
+        var jours = Math.floor(total / 86400);
+        var heures = Math.floor((total % 86400) / 3600);
+        var minutes = Math.floor((total % 3600) / 60);
+        var secondes = total % 60;
+        var deux = function (n) { return String(n).padStart(2, "0"); };
+        return jours + "j " + deux(heures) + ":" + deux(minutes) + ":" + deux(secondes);
+    }
+
+    function refreshDepartCounters() {
+        var noeuds = document.querySelectorAll(DEPART_SELECTOR);
+        for (var i = 0; i < noeuds.length; i++) {
+            var noeud = noeuds[i];
+            var texte = departRemaining(noeud.getAttribute("data-cc-depart-until"));
+            if (texte === null) {
+                var carte = noeud.closest ? noeud.closest(".crm-svc") : null;
+                if (carte) {
+                    var panneau = carte.querySelector(".crm-svc-dep-prev");
+                    var chip = carte.querySelector(".crm-svc-dep-chip");
+                    if (panneau) panneau.remove();
+                    if (chip) chip.remove();
+                    if (!carte.querySelector(".crm-svc-prev:not([hidden])")) carte.classList.remove("crm-svc-open");
+                }
+                noeud.remove();
+                continue;
+            }
+            noeud.textContent = texte;
+            noeud.setAttribute("aria-label", "Prochain départ dans " + texte);
+        }
+    }
+
+    function startDepartCountdowns() {
+        if (window.__ccDepartTimer) return;
+        refreshDepartCounters();
+        window.__ccDepartTimer = setInterval(refreshDepartCounters, 1000);
+    }
+
     var ICONES = {
         plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
         ship: '<path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/><path d="M12 2v3"/>',
@@ -232,11 +280,13 @@
         var panneau = null;
         var panneauRef = null;
         var panneauSp = null;
+        var panneauDep = null;
         var ouvertEsc = false;
         var ouvertRef = false;
         var ouvertSp = false;
+        var ouvertDep = false;
         var majOuvert = function () {
-            article.classList.toggle("crm-svc-open", ouvertEsc || ouvertRef || ouvertSp);
+            article.classList.toggle("crm-svc-open", ouvertEsc || ouvertRef || ouvertSp || ouvertDep);
         };
         if (escales.length) {
             var n = escales.length;
@@ -313,10 +363,49 @@
             });
             chips.appendChild(boutonSp);
         }
+        // Pastille « Prochain depart » : TOUJOURS en dernier (apres escales,
+        // colis refuses et prix speciaux) et son panneau en dernier aussi, pour
+        // qu'en deroulant tout, le decompte soit en bas. Absente si aucune date
+        // ou si la date est deja atteinte ; a l'expiration, la minuterie retire
+        // la pastille et le panneau.
+        var departBrut = s.prochain_depart || s.prochainDepart || "";
+        var departMs = null;
+        if (departBrut) {
+            var dd = new Date(String(departBrut).slice(0, 10) + "T00:00:00");
+            if (!isNaN(dd.getTime())) departMs = dd.getTime();
+        }
+        if (departMs !== null && departMs > Date.now()) {
+            var boutonDep = el("button", "crm-svc-chip crm-svc-more crm-svc-dep-chip");
+            boutonDep.type = "button";
+            boutonDep.setAttribute("aria-expanded", "false");
+            boutonDep.appendChild(document.createTextNode("Prochain départ"));
+            boutonDep.appendChild(icone("down"));
+            panneauDep = el("div", "crm-svc-prev crm-svc-dep-prev");
+            panneauDep.hidden = true;
+            panneauDep.appendChild(el("span", "crm-svc-dep-lab", "Prochain départ dans"));
+            var compteDep = el("span", "cc3-promo-count crm-svc-dep-count");
+            compteDep.setAttribute("data-cc-depart-until", String(departMs));
+            compteDep.setAttribute("aria-live", "off");
+            var texteDep = departRemaining(departMs);
+            compteDep.textContent = texteDep || "";
+            if (texteDep) compteDep.setAttribute("aria-label", "Prochain départ dans " + texteDep);
+            panneauDep.appendChild(compteDep);
+            boutonDep.addEventListener("click", function () {
+                var ouvert = boutonDep.getAttribute("aria-expanded") !== "true";
+                boutonDep.setAttribute("aria-expanded", String(ouvert));
+                panneauDep.hidden = !ouvert;
+                ouvertDep = ouvert;
+                majOuvert();
+                boutonDep.replaceChild(icone(ouvert ? "up" : "down"), boutonDep.querySelector("svg"));
+            });
+            chips.appendChild(boutonDep);
+            startDepartCountdowns();
+        }
         if (chips.children.length) article.appendChild(chips);
         if (panneau) article.appendChild(panneau);
         if (panneauRef) article.appendChild(panneauRef);
         if (panneauSp) article.appendChild(panneauSp);
+        if (panneauDep) article.appendChild(panneauDep);
 
         // Actions (page de gestion seulement, jamais sur la page client).
         if (o.actions) {
