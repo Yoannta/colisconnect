@@ -525,6 +525,7 @@
         const user = window.CCCommon.state.user || {};
         const trip = getReceiptTripParts(t);
         return {
+            reservationId: String(res.id || t.reservation_id || "").trim(),
             ref: String(res.payment_tx_id || t.payment_tx_id || "").trim(),
             amount: Number(res.total_amount || 0),
             kg: Number(res.kg || 0),
@@ -539,6 +540,18 @@
             from: trip.from,
             to: trip.to
         };
+    }
+
+    // Code colis imprime sur le recu : derive de l'identifiant de la reservation
+    // (CC-000600), donc stable et retrouvable plus tard depuis le dashboard ou
+    // la page d'accueil. Repli : identifiant du fil actif.
+    function codeColisDe(reservationId, secours) {
+        let brut = String(reservationId || "").trim();
+        if (!brut) brut = String(secours || "").trim();
+        brut = brut.replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+        if (!brut) return "—";
+        if (/^\d+$/.test(brut)) brut = brut.padStart(6, "0");
+        return "CC-" + brut;
     }
 
     function fillReceiptTemplate(root, txId) {
@@ -562,6 +575,7 @@
         setReceiptText(root, "pdf-traveler-phone", "Tél : " + (ctx.travelerPhone || "—"));
         setReceiptText(root, "pdf-trip-from", ctx.from);
         setReceiptText(root, "pdf-trip-to", ctx.to);
+        setReceiptText(root, "pdf-code-colis", codeColisDe(ctx.reservationId, state.activeThreadId));
     }
 
 

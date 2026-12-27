@@ -45,7 +45,7 @@
     <script defer src="crm-carte.js?v=20261228b"></script>
     <script defer src="admin-banner.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <script defer src="chat.js?v=20261228c"></script>
+    <script defer src="chat.js?v=20261228d"></script>
 </head>
 
 <body class="chat-page">
@@ -318,6 +318,19 @@
                             Vous pouvez maintenant vous partager vos contacts, vos informations et vos numéros avec
                             le voyageur. La plateforme a vérifié le paiement et libéré les coordonnées des deux
                             parties.
+                        </div>
+                    </div>
+
+                    <!-- CODE COLIS : a ecrire sur le colis pour que le voyageur le retrouve.
+                         Code derive de la reservation (CC-000600), rempli par fillReceiptTemplate
+                         et repris tel quel dans le PDF (clone du meme gabarit). -->
+                    <div style="background: #111827; border-radius: 15px; padding: 20px 24px; margin-bottom: 30px; text-align: center;">
+                        <div style="font-size: 12px; font-weight: 800; color: #10b981; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">
+                            Code colis</div>
+                        <div id="pdf-code-colis" style="font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 34px; font-weight: 800; letter-spacing: 3px; line-height: 1.15; color: #ffffff;">
+                            CC-000000</div>
+                        <div style="margin-top: 10px; font-size: 13px; line-height: 1.5; color: #d1d5db;">
+                            Mettez ce code colis sur votre colis pour que le voyageur vous retrouve facilement.
                         </div>
                     </div>
 
