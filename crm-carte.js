@@ -498,9 +498,14 @@
             }
         }
         var livraison = String(s.arrivee_pays || "").trim() || "non précisée";
+        // Dimensions : jamais demandees au client ; ligne affichee avec la
+        // valeur fixe de la maquette (« non précisées »).
+        var dimensions = "non précisées";
         var texte = "Nouvelle demande\nColis\n" + colis + "\nPoids\n" + poids
-            + "\nEstimation\n" + estimation + "\nLivraison\n" + livraison;
-        return { colis: colis, poids: poids, estimation: estimation, livraison: livraison, texte: texte };
+            + "\nEstimation\n" + estimation + "\nLivraison\n" + livraison
+            + "\nDimensions\n" + dimensions;
+        return { colis: colis, poids: poids, estimation: estimation, livraison: livraison,
+                 dimensions: dimensions, texte: texte };
     }
 
     window.CCCRarte = {

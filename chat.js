@@ -455,6 +455,36 @@
         state.messages = rows;
     }
 
+    // Message « Nouvelle demande » (service epingle) : la maquette de Yoyo
+    // montre un titre puis des lignes a DEUX COLONNES (label a gauche, valeur
+    // a droite) au lieu du texte empile. Meme gabarit que l'envoi
+    // (CCCRarte.demandeService) ; repli sur le texte brut si contexte absent.
+    function htmlDemandeService(msg, ctx) {
+        const esc = window.CCCommon.escapeHtml;
+        const snap = ctx && ctx.service ? ctx.service : null;
+        const unite = ctx && ctx.unite === "cbm" ? "cbm" : "kg";
+        const quantite = unite === "cbm" ? (ctx && ctx.volume_cbm) : (ctx && ctx.kilos);
+        const infos = (window.CCCRarte && typeof window.CCCRarte.demandeService === "function" && snap && ctx && ctx.texte_client)
+            ? window.CCCRarte.demandeService(snap, ctx.texte_client, quantite, unite, ctx.kilos_inconnu)
+            : null;
+        if (!infos) {
+            return `<div class="chat-service-msg-text">${esc(msg.text || "")}</div>`;
+        }
+        const lignes = [
+            ["Colis", infos.colis],
+            ["Poids", infos.poids],
+            ["Estimation", infos.estimation],
+            ["Livraison", infos.livraison],
+            ["Dimensions", infos.dimensions]
+        ];
+        return `<div class="chat-demande">
+        <div class="chat-demande-titre">Nouvelle demande</div>
+        ${lignes.map(function (l) {
+            return `<div class="chat-demande-ligne"><span class="chat-demande-lab">${esc(l[0])}</span><span class="chat-demande-val">${esc(l[1])}</span></div>`;
+        }).join("\n        ")}
+    </div>`;
+    }
+
     function renderSingleMessage(msg) {
         const sender = getMessageSenderSide(msg);
         const msgType = String(msg.messageType || msg.message_type || "text");
@@ -520,7 +550,7 @@
             return `<div class="chat-msg-row ${side}">
     <div class="${bubbleCss} chat-bubble-service">
         ${epingle}
-        <div class="chat-service-msg-text">${window.CCCommon.escapeHtml(msg.text || "")}</div>
+        ${htmlDemandeService(msg, lireContexteMessage(msg))}
         ${timeStr ? `<span class="chat-msg-time">${timeStr}</span>` : ""}
     </div>
 </div>`;

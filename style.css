@@ -22510,6 +22510,14 @@ body.dashboard-page .cargo-crm-btn svg { flex-shrink: 0; }
 .chat-service-quote:hover .chat-service-quote-cap,
 .chat-service-quote:focus-visible .chat-service-quote-cap { opacity: 1; text-decoration: underline; }
 .chat-service-msg-text { white-space: pre-wrap; }
+/* Message « Nouvelle demande » (service epingle) : titre + lignes a deux
+   colonnes label a gauche / valeur a droite (maquette Yoyo 28/12). Couleur
+   heritee de la bulle : ambre cote client, sombre cote cargo/voyageur. */
+.chat-demande { display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
+.chat-demande-titre { font-size: 1.02em; font-weight: 800; line-height: 1.15; }
+.chat-demande-ligne { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 0.92em; line-height: 1.25; }
+.chat-demande-lab { opacity: 0.78; }
+.chat-demande-val { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Modale « carte du service épinglée » (chat.html) */
 .chat-service-modal-card {
