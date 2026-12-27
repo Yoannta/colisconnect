@@ -1401,85 +1401,6 @@
         }
     }
 
-    /* ---------- FAQ clients : 15 questions du catalogue, une reponse chacune ---------- */
-    var reponsesFaqCargo = {};
-
-    function rendreFaqCargo() {
-        var zone = $("crm-faq-form");
-        if (!zone || !window.CCFaq) return;
-        zone.textContent = "";
-        window.CCFaq.questions.forEach(function (q) {
-            var bloc = document.createElement("div");
-            bloc.className = "crm-faq-ligne";
-
-            var etiquette = document.createElement("label");
-            etiquette.className = "crm-faq-question";
-            etiquette.setAttribute("for", "crm-faq-" + q.cle);
-            etiquette.textContent = q.question;
-
-            var champ = document.createElement("textarea");
-            champ.id = "crm-faq-" + q.cle;
-            champ.className = "crm-field crm-faq-text";
-            champ.rows = 2;
-            champ.maxLength = 600;
-            champ.setAttribute("data-cle", q.cle);
-            champ.placeholder = "Votre réponse (facultatif)";
-            champ.value = reponsesFaqCargo[q.cle] || "";
-
-            bloc.appendChild(etiquette);
-            bloc.appendChild(champ);
-            zone.appendChild(bloc);
-        });
-    }
-
-    async function chargerFaqCargo() {
-        if (!window.ccSupabase || !utilisateur || !window.CCFaq) return;
-        try {
-            var rep = await window.ccSupabase
-                .from("crm_faq")
-                .select("cle, reponse")
-                .eq("cargo_id", utilisateur.id);
-            if (rep.error) throw rep.error;
-            reponsesFaqCargo = {};
-            (rep.data || []).forEach(function (l) {
-                if (l && l.cle) reponsesFaqCargo[l.cle] = String(l.reponse || "");
-            });
-            rendreFaqCargo();
-        } catch (e) {
-            console.warn("[CRM] FAQ non chargee :", e);
-            rendreFaqCargo();
-        }
-    }
-
-    async function enregistrerFaqCargo() {
-        if (!window.ccSupabase || !utilisateur || !window.CCFaq) return;
-        var bouton = $("crm-faq-enregistrer");
-        var etat = $("crm-faq-etat");
-        var lignes = window.CCFaq.questions.map(function (q) {
-            var champ = $("crm-faq-" + q.cle);
-            return {
-                cargo_id: utilisateur.id,
-                cle: q.cle,
-                reponse: String(champ ? champ.value : "").trim(),
-                updated_at: new Date().toISOString()
-            };
-        });
-        if (bouton) { bouton.disabled = true; bouton.textContent = "Enregistrement…"; }
-        try {
-            var rep = await window.ccSupabase
-                .from("crm_faq")
-                .upsert(lignes, { onConflict: "cargo_id,cle" });
-            if (rep.error) throw rep.error;
-            lignes.forEach(function (l) { reponsesFaqCargo[l.cle] = l.reponse; });
-            if (etat) { etat.textContent = "Réponses enregistrées."; etat.hidden = false; }
-        } catch (e) {
-            console.error("[CRM] FAQ non enregistree :", e);
-            if (etat) { etat.textContent = "Impossible d'enregistrer pour le moment."; etat.hidden = false; }
-        } finally {
-            if (bouton) { bouton.disabled = false; bouton.textContent = "Enregistrer les réponses"; }
-        }
-    }
-
     async function bootstrap() {
         monterDevise();
         brancherFormulaire();
@@ -1509,9 +1430,6 @@
         // Apres le branchement des suggestions, l'apercu garde son etat initial.
         rendreApercu();
         await chargerServices();
-        // FAQ clients : charge les reponses deja saisies, puis branche le bouton.
-        await chargerFaqCargo();
-        $("crm-faq-enregistrer")?.addEventListener("click", enregistrerFaqCargo);
     }
 
     bootstrap().catch(function (error) {

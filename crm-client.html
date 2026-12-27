@@ -11,13 +11,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=20261228b">
-    <link rel="stylesheet" href="crm.css?v=20261228c">
+    <link rel="stylesheet" href="crm.css?v=20261228d">
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="supabase-init.js?v=2"></script>
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="devise.js?v=3"></script>
     <script defer src="crm-carte.js?v=20261228d"></script>
-    <script defer src="crm-faq.js?v=20261228a"></script>
     <script defer src="crm-client.js?v=20261228g"></script>
 </head>
 
@@ -39,15 +38,6 @@
             <h2>Services proposés</h2>
             <div id="crm-client-empty" class="crm-empty" hidden>Aucun service pour le moment.</div>
             <div id="crm-client-list" class="crm-services-list" hidden></div>
-        </section>
-
-        <section class="crm-card" id="crm-client-faq" hidden>
-            <h2>Questions fréquentes</h2>
-            <p class="crm-hint">Les réponses de votre cargo aux questions les plus posées.</p>
-            <input id="crm-faq-recherche" class="crm-field" type="search" autocomplete="off"
-                aria-label="Rechercher une question" placeholder="Rechercher une question">
-            <p id="crm-faq-vide" class="crm-empty" hidden>Aucune question ne correspond à votre recherche.</p>
-            <div id="crm-faq-liste" class="crm-faq-liste"></div>
         </section>
     </main>
 
