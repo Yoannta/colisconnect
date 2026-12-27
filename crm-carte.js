@@ -344,7 +344,8 @@
 
         // Bouton Contacter (profil public) : ouvre la discussion avec le cargo.
         if (typeof o.onContact === "function") {
-            var barreContact = el("div", "crm-svc-actions crm-svc-actions-contact");
+            var barreContact = el("div", "crm-svc-actions crm-svc-actions-contact" +
+                (o.cargoHref ? " crm-svc-actions-contact--double" : ""));
             var contacter = el("button", "crm-svc-btn crm-svc-contact");
             contacter.type = "button";
             contacter.appendChild(icone("chat"));
@@ -359,6 +360,18 @@
                 contacter.addEventListener("click", function () { o.onContact(s); });
             }
             barreContact.appendChild(contacter);
+            // 2e bouton (profil cargo) : mene a la page dediee du cargo. C'est un
+            // vrai lien <a> pour garder l'ouverture dans un nouvel onglet / la copie
+            // du lien ; il n'est pose que si l'appelant fournit cargoHref (profil).
+            if (o.cargoHref) {
+                var voirCargo = document.createElement("a");
+                voirCargo.className = "crm-svc-btn crm-svc-cargo";
+                voirCargo.href = String(o.cargoHref);
+                voirCargo.appendChild(icone("arrowR"));
+                voirCargo.appendChild(document.createTextNode("Aller sur la page du cargo"));
+                voirCargo.setAttribute("aria-label", "Aller sur la page du cargo");
+                barreContact.appendChild(voirCargo);
+            }
             article.appendChild(barreContact);
         }
         return article;

@@ -331,6 +331,8 @@
       if (window.CCCRarte && typeof window.CCCRarte.creer === "function") {
         servicesCargo.forEach((s) => listeServices.appendChild(window.CCCRarte.creer(s, {
           onContact: function () { ouvrirInteret(s); },
+          // 2e bouton de la carte : lien vers la page dediee de ce cargo.
+          cargoHref: "cargo.html?id=" + encodeURIComponent(String(id)),
           contactDisabled: !sessionCourante || (sessionCourante.user && String(sessionCourante.user.id) === String(id))
         })));
       } else {

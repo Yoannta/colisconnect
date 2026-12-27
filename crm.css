@@ -525,6 +525,26 @@ button.crm-svc-ref-chip[aria-expanded="true"] svg { color: var(--crm-danger); }
     grid-template-columns: 1fr;
 }
 
+/* Profil cargo : 2e bouton a cote de « Je suis interesse », lien vers la page
+   du cargo. Deux colonnes egales (gap 8px herite de .crm-svc-actions) ; le
+   bouton secondaire reprend le contour ambre de .crm-svc-edit (texte ambre
+   teinte sur fond teinte, pas de noir pur). */
+.crm-svc-actions-contact--double {
+    grid-template-columns: 1fr 1fr;
+}
+
+.crm-svc-cargo {
+    width: 100%;
+    border: 1px solid rgba(255, 179, 71, 0.55);
+    color: var(--crm-amber);
+    background: rgba(255, 179, 71, 0.04);
+    text-decoration: none;
+    text-align: center;
+}
+
+.crm-svc-cargo:hover { background: var(--crm-amber-soft); }
+.crm-svc-cargo:active { transform: translateY(1px); }
+
 .crm-svc-contact {
     width: 100%;
     min-height: 44px;
