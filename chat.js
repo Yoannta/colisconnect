@@ -5,6 +5,7 @@
         activeThreadId: null,
         activeThreadData: null,
         messages: [],
+        servicesLive: {},
         receiptBase64: null,
         paymentType: "regular",
         travelerPhone: "",
@@ -332,6 +333,40 @@
 
     function echelleMiniCarte() { return 0.6; }
 
+    // Carte epinglee = carte REELLE du service : on recharge les services du
+    // cargo depuis le CRM (RPC publique cc_crm_services_public) a l'ouverture
+    // du fil, au lieu de se fier a l'instantane fige dans le message. Une
+    // modif du cargo (prix, date du prochain depart...) apparait donc dans le
+    // chat. Repli sur l'instantane si le service n'existe plus ou RPC muette.
+    async function chargerServicesLive(thread) {
+        state.servicesLive = {};
+        const sb = window.ccSupabase || window.supabase;
+        const cargoId = thread && (thread.offerOwnerId || thread.offer_owner_id);
+        if (!sb || !cargoId || typeof sb.rpc !== "function") return;
+        try {
+            const rep = await sb.rpc("cc_crm_services_public", { p_cargo: cargoId });
+            if (rep && rep.error) throw rep.error;
+            let data = rep ? rep.data : null;
+            if (Array.isArray(data)) data = data[0];
+            const services = data && Array.isArray(data.services) ? data.services : [];
+            const map = {};
+            services.forEach((s) => {
+                if (s && s.id !== undefined && s.id !== null) map[String(s.id)] = s;
+            });
+            state.servicesLive = map;
+        } catch (e) {
+            console.warn("[chat] services live indisponibles :", e);
+        }
+    }
+
+    function serviceLive(ctx) {
+        const snap = ctx && ctx.service ? ctx.service : null;
+        const id = snap && snap.id !== undefined && snap.id !== null ? String(snap.id) : "";
+        const map = state.servicesLive || {};
+        if (id && map[id]) return map[id];
+        return snap;
+    }
+
     // Miniature de la carte du service epinglee au-dessus du texte + clic pour agrandir.
     function htmlEpinglageService(msg) {
         const ctx = lireContexteMessage(msg);
@@ -357,10 +392,11 @@
             const ctx = lireContexteMessage(msg);
             const mini = bouton.querySelector(".chat-service-mini");
             const inner = bouton.querySelector(".chat-service-mini-inner");
-            if (!ctx || !ctx.service || !mini || !inner) return;
+            const service = serviceLive(ctx);
+            if (!ctx || !service || !mini || !inner) return;
             if (window.CCCRarte && typeof window.CCCRarte.creer === "function") {
                 try {
-                    const carte = window.CCCRarte.creer(ctx.service, {});
+                    const carte = window.CCCRarte.creer(service, {});
                     inner.appendChild(carte);
                     const echelle = echelleMiniCarte();
                     inner.style.transform = "scale(" + echelle + ")";
@@ -382,8 +418,9 @@
         const sous = document.getElementById("chat-service-modal-sous");
         if (!modal || !hote) return;
         hote.innerHTML = "";
-        if (ctx && ctx.service && window.CCCRarte && typeof window.CCCRarte.creer === "function") {
-            hote.appendChild(window.CCCRarte.creer(ctx.service, {}));
+        const service = serviceLive(ctx);
+        if (ctx && service && window.CCCRarte && typeof window.CCCRarte.creer === "function") {
+            hote.appendChild(window.CCCRarte.creer(service, {}));
         } else {
             hote.textContent = "Carte du service indisponible.";
         }
@@ -1099,6 +1136,8 @@
         try {
             const messages = await window.CCCommon.api(`/api/conversations/${encodeURIComponent(threadId)}/messages`);
             if (String(state.activeThreadId) !== String(threadId)) return; // le fil a change entre-temps
+            await chargerServicesLive(selected);
+            if (String(state.activeThreadId) !== String(threadId)) return;
             renderMessages(messages);
             // Fil « service » (contact depuis un profil cargo) sans reservation :
             // on la cree et on la rattache pour afficher « Valider ma reservation »

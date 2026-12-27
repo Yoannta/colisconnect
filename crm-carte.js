@@ -466,9 +466,47 @@
         return article;
     }
 
+    /* Demande « Je suis interesse » : met en forme ce que le client veut
+       envoyer et le service choisi. Gabarit unique pour le message envoye au
+       cargo (profil / lien client) et pour son affichage dans le chat.
+       Pas de ligne Dimensions : elle n'est ni demandee ni affichee. */
+    function nombreFr(n) {
+        var arrondi = Math.round(n * 100) / 100;
+        if (Math.abs(arrondi - Math.round(arrondi)) < 1e-9) {
+            return String(Math.round(arrondi)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        }
+        var parties = arrondi.toFixed(2).replace(".", ",").split(",");
+        parties[0] = parties[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        return parties.join(",");
+    }
+
+    function demandeService(service, objet, quantite, unite, inconnu) {
+        var s = service || {};
+        var colis = String(objet || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
+        if (!colis) colis = "non précisé";
+        var volume = unite === "cbm";
+        var q = Number(quantite);
+        var qOk = !inconnu && Number.isFinite(q) && q > 0;
+        var poids = qOk ? "environ " + nombreFr(q) + (volume ? " cbm" : " kg") : "non précisé";
+        var estimation = "à confirmer";
+        var prix = Number(s.prix);
+        if (qOk && Number.isFinite(prix) && prix > 0) {
+            estimation = nombreFr(prix * q) + " " + symboleDevise(s.devise);
+            var duree = Number(s.duree_jours);
+            if (Number.isFinite(duree) && duree > 0) {
+                estimation += " · " + duree + (duree > 1 ? " jours" : " jour");
+            }
+        }
+        var livraison = String(s.arrivee_pays || "").trim() || "non précisée";
+        var texte = "Nouvelle demande\nColis\n" + colis + "\nPoids\n" + poids
+            + "\nEstimation\n" + estimation + "\nLivraison\n" + livraison;
+        return { colis: colis, poids: poids, estimation: estimation, livraison: livraison, texte: texte };
+    }
+
     window.CCCRarte = {
         creer: creer,
         majFleches: majFleches,
-        symboleDevise: symboleDevise
+        symboleDevise: symboleDevise,
+        demandeService: demandeService
     };
 })();

@@ -393,31 +393,6 @@
       };
     }
 
-    function texteRequeteRepli(service, texte, kilos) {
-      const nom = String(service.nom || "sans nom").trim();
-      const depart = String(service.depart_pays || "départ").trim();
-      const arrivee = String(service.arrivee_pays || "arrivée").trim();
-      const demande = String(texte || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
-      const poids = (kilos !== null && kilos > 0)
-        ? " Environ " + String(kilos).replace(".", ",") + (uniteInteret === "cbm" ? " cbm." : " kg.") : "";
-      return "Sur votre service « " + nom + " » pour le trajet " + depart + " → " + arrivee +
-        ", ce client veut envoyer : " + demande + "." + poids;
-    }
-
-    async function texteRequeteReformule(service, texte, kilos) {
-      const repli = texteRequeteRepli(service, texte, kilos);
-      try {
-        if (!sb.functions || typeof sb.functions.invoke !== "function") return repli;
-        const res = await sb.functions.invoke("reformuler-requete", {
-          body: { service: instantaneService(service), texte: texte, kilos: kilos }
-        });
-        if (res && !res.error && res.data && typeof res.data.text === "string" && res.data.text.trim()) {
-          return res.data.text.trim();
-        }
-      } catch (e) { console.warn("Reformulation IA indisponible :", e); }
-      return repli;
-    }
-
     // Unite demandee : avion = kilos, bateau = cbm (comme le CRM).
     let uniteInteret = "kg";
 
@@ -483,10 +458,12 @@
         const moi = sessionCourante.user.id;
         if (String(moi) === String(id)) throw new Error("C'est votre propre profil.");
         const service = instantaneService(serviceInteret);
-        const texteBrut = (uniteInteret === "cbm" && kilos)
-          ? objet + " (environ " + String(kilos).replace(".", ",") + " cbm)"
-          : objet;
-        const texte = await texteRequeteReformule(serviceInteret, texteBrut, uniteInteret === "cbm" ? null : kilos);
+        // Format « Nouvelle demande » (Colis / Poids / Estimation / Livraison,
+        // sans Dimensions) : meme gabarit que l'affichage dans le chat.
+        const demande = (window.CCCRarte && typeof window.CCCRarte.demandeService === "function")
+          ? window.CCCRarte.demandeService(serviceInteret, objet, kilos, uniteInteret, kilosInconnu)
+          : null;
+        const texte = demande ? demande.texte : objet;
 
         // Un seul fil par paire client/cargo tant qu'aucune offre n'est liee :
         // on reutilise le fil existant, sinon on le cree.

@@ -113,32 +113,6 @@
         };
     }
 
-    function texteRequeteRepli(service, texte, kilos) {
-        var nom = String(service.nom || "sans nom").trim();
-        var depart = String(service.depart_pays || "départ").trim();
-        var arrivee = String(service.arrivee_pays || "arrivée").trim();
-        var demande = String(texte || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
-        var poids = (kilos !== null && kilos > 0)
-            ? " Environ " + String(kilos).replace(".", ",") + (uniteInteret === "cbm" ? " cbm." : " kg.") : "";
-        return "Sur votre service « " + nom + " » pour le trajet " + depart + " → " + arrivee +
-            ", ce client veut envoyer : " + demande + "." + poids;
-    }
-
-    async function texteRequeteReformule(service, texte, kilos) {
-        var repli = texteRequeteRepli(service, texte, kilos);
-        try {
-            var sb = $sb();
-            if (!sb || !sb.functions || typeof sb.functions.invoke !== "function") return repli;
-            var res = await sb.functions.invoke("reformuler-requete", {
-                body: { service: instantaneService(service), texte: texte, kilos: kilos }
-            });
-            if (res && !res.error && res.data && typeof res.data.text === "string" && res.data.text.trim()) {
-                return res.data.text.trim();
-            }
-        } catch (e) { console.warn("Reformulation IA indisponible :", e); }
-        return repli;
-    }
-
     function erreurInteret(message) {
         var zone = $("interet-erreur");
         if (!zone) return;
@@ -215,12 +189,12 @@
             var cargo = String(new URLSearchParams(window.location.search).get("c") || "").trim();
             if (String(moi) === String(cargo)) throw new Error("C'est votre propre page.");
             var service = instantaneService(serviceInteret);
-            // La fonction de reformulation ne connait que « kilos » : pour un volume
-            // on le glisse dans le texte, et on ne lui envoie aucun poids.
-            var texteBrut = (uniteInteret === "cbm" && kilos)
-                ? objet + " (environ " + String(kilos).replace(".", ",") + " cbm)"
-                : objet;
-            var texte = await texteRequeteReformule(serviceInteret, texteBrut, uniteInteret === "cbm" ? null : kilos);
+            // Format « Nouvelle demande » (Colis / Poids / Estimation / Livraison,
+            // sans Dimensions) : meme gabarit que l'affichage dans le chat.
+            var demande = (window.CCCRarte && typeof window.CCCRarte.demandeService === "function")
+                ? window.CCCRarte.demandeService(serviceInteret, objet, kilos, uniteInteret, kilosInconnu)
+                : null;
+            var texte = demande ? demande.texte : objet;
 
             var existants = await sb.from("chat_threads")
                 .select("id")
