@@ -331,8 +331,10 @@
       if (window.CCCRarte && typeof window.CCCRarte.creer === "function") {
         servicesCargo.forEach((s) => listeServices.appendChild(window.CCCRarte.creer(s, {
           onContact: function () { ouvrirInteret(s); },
-          // 2e bouton de la carte : lien vers la page dediee de ce cargo.
-          cargoHref: "cargo.html?id=" + encodeURIComponent(String(id)),
+          // 2e bouton de la carte : meme lien que celui que le cargo copie sur sa
+          // page CRM (crm.js lienClient : crm-client.html?c=<uuid>). Avant, ce
+          // bouton pointait vers cargo.html qui n'existe pas (page 404).
+          cargoHref: "crm-client.html?c=" + encodeURIComponent(String(id)),
           contactDisabled: !sessionCourante || (sessionCourante.user && String(sessionCourante.user.id) === String(id))
         })));
       } else {
