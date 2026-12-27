@@ -61,5 +61,15 @@
         }
     }
 
+    // Retour : meme comportement que sur la page CRM de gestion
+    // (crm.js) — l'historique s'il existe, sinon le tableau de bord.
+    var retour = $("crm-client-back");
+    if (retour) {
+        retour.addEventListener("click", function () {
+            if (window.history.length > 1) window.history.back();
+            else window.location.href = "dashboard.html";
+        });
+    }
+
     charger();
 })();
