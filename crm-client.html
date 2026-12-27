@@ -17,7 +17,7 @@
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="devise.js?v=3"></script>
     <script defer src="crm-carte.js?v=20261228b"></script>
-    <script defer src="crm-client.js?v=20261228c"></script>
+    <script defer src="crm-client.js?v=20261228d"></script>
 </head>
 
 <body class="crm-page crm-client-page">
@@ -40,5 +40,27 @@
             <div id="crm-client-list" class="crm-services-list" hidden></div>
         </section>
     </main>
+
+    <div id="interet-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="interet-titre">
+        <div class="modal-card interet-card">
+            <button class="close-modal" id="interet-fermer" type="button" aria-label="Fermer">×</button>
+            <h2 id="interet-titre">Je suis intéressé</h2>
+            <p class="interet-service">Service : <strong id="interet-service"></strong></p>
+            <form id="interet-form" novalidate>
+                <label for="interet-objet">Qu’est-ce que vous voulez envoyer ?</label>
+                <textarea id="interet-objet" rows="3" maxlength="500" placeholder="Ex. 2 téléphones et des vêtements"></textarea>
+                <label for="interet-kilos">Environ combien de kilos ?</label>
+                <div class="interet-kilos-row">
+                    <input id="interet-kilos" type="number" inputmode="decimal" min="0" step="any" placeholder="Ex. 5">
+                    <button type="button" class="interet-sais-pas" id="interet-sais-pas" aria-pressed="false">Je ne sais pas</button>
+                </div>
+                <p id="interet-erreur" class="interet-erreur" role="alert" hidden></p>
+                <div class="interet-actions">
+                    <button type="button" class="btn ghost interet-annuler" id="interet-annuler">Annuler</button>
+                    <button type="submit" class="btn primary interet-envoyer" id="interet-envoyer">Envoyer ma requête</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </body>
 </html>

@@ -51,8 +51,14 @@
             if (liste) {
                 liste.hidden = false;
                 liste.textContent = "";
+                tableauServices = services;
                 services.forEach(function (s) {
-                    liste.appendChild(window.CCCRarte.creer(s, {}));
+                    // Meme carte que « Ses services » sur le profil : on ne passe PAS
+                    // cargoHref, donc seul « Je suis interesse » est pose (pleine largeur).
+                    liste.appendChild(window.CCCRarte.creer(s, {
+                        onContact: function (service) { ouvrirInteret(service); },
+                        contactDisabled: false
+                    }));
                 });
             }
         } catch (e) {
@@ -70,6 +76,193 @@
             else window.location.href = "dashboard.html";
         });
     }
+
+    // ── « Je suis interesse » : meme requete que depuis le profil cargo
+    // (objet + kilos, LIA reformule, fil de chat reutilise ou cree).
+    // Le code est le pendant de profil-voyageur.js (instantaneService,
+    // texteRequeteRepli, texteRequeteReformule, envoyerInteret).
+    var tableauServices = [];
+    var serviceInteret = null;
+    var kilosInconnu = false;
+    var envoiEnCours = false;
+
+    function $sb() { return window.ccSupabase; }
+
+    function instantaneService(s) {
+        var copie = function (v) {
+            try { return JSON.parse(JSON.stringify(v == null ? [] : v)); } catch (e) { return []; }
+        };
+        return {
+            id: s.id,
+            nom: s.nom || "",
+            transport: s.transport === "bateau" ? "bateau" : "avion",
+            duree_jours: s.duree_jours != null ? s.duree_jours : null,
+            depart_pays: s.depart_pays || "",
+            escales: copie(s.escales),
+            arrivee_pays: s.arrivee_pays || "",
+            prix: s.prix != null ? s.prix : null,
+            devise: s.devise || "",
+            unite_prix: s.unite_prix || "kilo",
+            colis_refuses: copie(s.colis_refuses),
+            special_prices: copie(s.special_prices),
+            prochain_depart: s.prochain_depart || null
+        };
+    }
+
+    function texteRequeteRepli(service, texte, kilos) {
+        var nom = String(service.nom || "sans nom").trim();
+        var depart = String(service.depart_pays || "départ").trim();
+        var arrivee = String(service.arrivee_pays || "arrivée").trim();
+        var demande = String(texte || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
+        var poids = (kilos !== null && kilos > 0)
+            ? " Environ " + String(kilos).replace(".", ",") + " kg." : "";
+        return "Sur votre service « " + nom + " » pour le trajet " + depart + " → " + arrivee +
+            ", ce client veut envoyer : " + demande + "." + poids;
+    }
+
+    async function texteRequeteReformule(service, texte, kilos) {
+        var repli = texteRequeteRepli(service, texte, kilos);
+        try {
+            var sb = $sb();
+            if (!sb || !sb.functions || typeof sb.functions.invoke !== "function") return repli;
+            var res = await sb.functions.invoke("reformuler-requete", {
+                body: { service: instantaneService(service), texte: texte, kilos: kilos }
+            });
+            if (res && !res.error && res.data && typeof res.data.text === "string" && res.data.text.trim()) {
+                return res.data.text.trim();
+            }
+        } catch (e) { console.warn("Reformulation IA indisponible :", e); }
+        return repli;
+    }
+
+    function erreurInteret(message) {
+        var zone = $("interet-erreur");
+        if (!zone) return;
+        zone.textContent = message || "";
+        zone.hidden = !message;
+    }
+
+    function majSaisPas() {
+        var bouton = $("interet-sais-pas");
+        var kilos = $("interet-kilos");
+        if (!bouton) return;
+        bouton.setAttribute("aria-pressed", kilosInconnu ? "true" : "false");
+        bouton.classList.toggle("active", kilosInconnu);
+        if (kilos) kilos.disabled = kilosInconnu;
+    }
+
+    function ouvrirInteret(service) {
+        var modale = $("interet-modal");
+        if (!modale) return;
+        var connecte = window.CCCommon && window.CCCommon.state && window.CCCommon.state.user;
+        if (!connecte) { window.location.href = "auth.html"; return; }
+        serviceInteret = service || null;
+        kilosInconnu = false;
+        envoiEnCours = false;
+        var form = $("interet-form");
+        if (form) form.reset();
+        majSaisPas();
+        erreurInteret("");
+        var nom = $("interet-service");
+        if (nom) nom.textContent = (service && service.nom) || "ce service";
+        var envoyer = $("interet-envoyer");
+        if (envoyer) { envoyer.disabled = false; envoyer.textContent = "Envoyer ma requête"; }
+        modale.classList.remove("hidden");
+        window.setTimeout(function () { var o = $("interet-objet"); if (o) o.focus(); }, 30);
+    }
+
+    function fermerInteret() {
+        var modale = $("interet-modal");
+        if (modale) modale.classList.add("hidden");
+    }
+
+    async function envoyerInteret(ev) {
+        if (ev) ev.preventDefault();
+        var sb = $sb();
+        if (envoiEnCours || !serviceInteret || !window.CCCommon.state.user || !sb) return;
+        erreurInteret("");
+        var objet = String(($("interet-objet") && $("interet-objet").value) || "").trim();
+        if (!objet) { erreurInteret("Dites-nous ce que vous voulez envoyer."); return; }
+        var kilos = null;
+        if (!kilosInconnu) {
+            var brut = String(($("interet-kilos") && $("interet-kilos").value) || "").trim().replace(",", ".");
+            var n = Number(brut);
+            if (!brut || !Number.isFinite(n) || n <= 0) {
+                erreurInteret("Indiquez le nombre de kilos (ou cliquez sur « Je ne sais pas »).");
+                return;
+            }
+            kilos = n;
+        }
+        envoiEnCours = true;
+        var bouton = $("interet-envoyer");
+        if (bouton) { bouton.disabled = true; bouton.textContent = "Envoi…"; }
+        try {
+            var moi = window.CCCommon.state.user.id;
+            var cargo = String(new URLSearchParams(window.location.search).get("c") || "").trim();
+            if (String(moi) === String(cargo)) throw new Error("C'est votre propre page.");
+            var service = instantaneService(serviceInteret);
+            var texte = await texteRequeteReformule(serviceInteret, objet, kilos);
+
+            var existants = await sb.from("chat_threads")
+                .select("id")
+                .eq("user_id", moi)
+                .eq("offer_owner_id", cargo)
+                .is("offer_id", null)
+                .order("created_at", { ascending: false })
+                .limit(1);
+            if (existants.error) throw existants.error;
+            var fil = Array.isArray(existants.data) && existants.data.length ? existants.data[0] : null;
+            if (!fil) {
+                var cree = await sb.from("chat_threads").insert([{
+                    user_id: moi,
+                    offer_owner_id: cargo,
+                    offer_id: null,
+                    reservation_id: null
+                }]).select("id").single();
+                if (cree.error) throw cree.error;
+                fil = cree.data;
+            }
+            if (!fil || !fil.id) throw new Error("Conversation introuvable");
+
+            var message = await sb.from("chat_messages").insert({
+                thread_id: fil.id,
+                sender_user_id: moi,
+                sender_type: "user",
+                text: texte,
+                context: {
+                    kind: "service",
+                    service: service,
+                    kilos: kilos,
+                    kilos_inconnu: !!kilosInconnu,
+                    texte_client: objet
+                }
+            });
+            if (message.error) throw message.error;
+
+            fermerInteret();
+            window.location.href = "chat.html?id=" + encodeURIComponent(String(fil.id));
+        } catch (e) {
+            console.error("Envoi de la requête impossible :", e);
+            erreurInteret("Impossible d'envoyer votre requête pour le moment. Réessayez.");
+            envoiEnCours = false;
+            if (bouton) { bouton.disabled = false; bouton.textContent = "Envoyer ma requête"; }
+        }
+    }
+
+    function cablerInteret() {
+        var fermer = $("interet-fermer");
+        if (fermer) fermer.addEventListener("click", fermerInteret);
+        var annuler = $("interet-annuler");
+        if (annuler) annuler.addEventListener("click", fermerInteret);
+        var saisPas = $("interet-sais-pas");
+        if (saisPas) {
+            saisPas.addEventListener("click", function () { kilosInconnu = !kilosInconnu; majSaisPas(); });
+        }
+        var form = $("interet-form");
+        if (form) form.addEventListener("submit", envoyerInteret);
+    }
+
+    cablerInteret();
 
     charger();
 })();
