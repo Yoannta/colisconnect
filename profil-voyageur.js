@@ -399,7 +399,7 @@
       const arrivee = String(service.arrivee_pays || "arrivée").trim();
       const demande = String(texte || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
       const poids = (kilos !== null && kilos > 0)
-        ? " Environ " + String(kilos).replace(".", ",") + " kg." : "";
+        ? " Environ " + String(kilos).replace(".", ",") + (uniteInteret === "cbm" ? " cbm." : " kg.") : "";
       return "Sur votre service « " + nom + " » pour le trajet " + depart + " → " + arrivee +
         ", ce client veut envoyer : " + demande + "." + poids;
     }
@@ -418,12 +418,23 @@
       return repli;
     }
 
+    // Unite demandee : avion = kilos, bateau = cbm (comme le CRM).
+    let uniteInteret = "kg";
+
     function ouvrirInteret(service) {
       if (!modalInteret || !formInteret) return;
       if (!sessionCourante || !sessionCourante.user) { window.location.href = "auth.html"; return; }
       serviceInteret = service || null;
       kilosInconnu = false;
       envoiInteretEnCours = false;
+      uniteInteret = (service && service.transport === "bateau") ? "cbm" : "kg";
+      const libelleKilos = document.getElementById("interet-kilos-label");
+      if (libelleKilos) {
+        libelleKilos.textContent = uniteInteret === "cbm"
+          ? "Environ combien de cbm ?"
+          : "Environ combien de kilos ?";
+      }
+      if (champKilos) champKilos.setAttribute("placeholder", uniteInteret === "cbm" ? "Ex. 2" : "Ex. 5");
       formInteret.reset();
       majBoutonSaisPas();
       erreurInteretAfficher("");
@@ -456,7 +467,8 @@
         const brut = String(champKilos && champKilos.value || "").trim().replace(",", ".");
         const n = Number(brut);
         if (!brut || !Number.isFinite(n) || n <= 0) {
-          erreurInteretAfficher("Indiquez le nombre de kilos (ou cliquez sur « Je ne sais pas »).");
+          erreurInteretAfficher("Indiquez le nombre de " + (uniteInteret === "cbm" ? "cbm" : "kilos")
+            + " (ou cliquez sur « Je ne sais pas »).");
           if (champKilos) champKilos.focus();
           return;
         }
@@ -471,7 +483,10 @@
         const moi = sessionCourante.user.id;
         if (String(moi) === String(id)) throw new Error("C'est votre propre profil.");
         const service = instantaneService(serviceInteret);
-        const texte = await texteRequeteReformule(serviceInteret, objet, kilos);
+        const texteBrut = (uniteInteret === "cbm" && kilos)
+          ? objet + " (environ " + String(kilos).replace(".", ",") + " cbm)"
+          : objet;
+        const texte = await texteRequeteReformule(serviceInteret, texteBrut, uniteInteret === "cbm" ? null : kilos);
 
         // Un seul fil par paire client/cargo tant qu'aucune offre n'est liee :
         // on reutilise le fil existant, sinon on le cree.
@@ -499,7 +514,9 @@
         const contexte = {
           kind: "service",
           service: service,
-          kilos: kilos,
+          kilos: uniteInteret === "cbm" ? null : kilos,
+          unite: uniteInteret,
+          volume_cbm: uniteInteret === "cbm" ? kilos : null,
           kilos_inconnu: !!kilosInconnu,
           texte_client: objet
         };

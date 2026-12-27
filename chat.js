@@ -388,10 +388,12 @@
             hote.textContent = "Carte du service indisponible.";
         }
         if (sous) {
-            const kg = Number(ctx && ctx.kilos);
+            const volume = ctx && ctx.unite === "cbm";
+            const kg = Number(volume ? ctx.volume_cbm : (ctx && ctx.kilos));
             let detail = "Carte épinglée par le client";
-            if (Number.isFinite(kg) && kg > 0) detail += " · Environ " + String(kg).replace(".", ",") + " kg";
-            else if (ctx && ctx.kilos_inconnu) detail += " · Poids non précisé";
+            if (Number.isFinite(kg) && kg > 0) {
+                detail += " · Environ " + String(kg).replace(".", ",") + (volume ? " cbm" : " kg");
+            } else if (ctx && ctx.kilos_inconnu) detail += volume ? " · Volume non précisé" : " · Poids non précisé";
             sous.textContent = detail;
         }
         modal.classList.remove("hidden");

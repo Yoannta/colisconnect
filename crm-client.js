@@ -85,6 +85,9 @@
     var serviceInteret = null;
     var kilosInconnu = false;
     var envoiEnCours = false;
+    // Unite demandee : l'avion se compte en kilos, le bateau en cbm (meme regle
+    // que le CRM : unite_prix « kilo » pour l'avion, « CBM » pour le bateau).
+    var uniteInteret = "kg";
 
     function $sb() { return window.ccSupabase; }
 
@@ -115,7 +118,7 @@
         var arrivee = String(service.arrivee_pays || "arrivée").trim();
         var demande = String(texte || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
         var poids = (kilos !== null && kilos > 0)
-            ? " Environ " + String(kilos).replace(".", ",") + " kg." : "";
+            ? " Environ " + String(kilos).replace(".", ",") + (uniteInteret === "cbm" ? " cbm." : " kg.") : "";
         return "Sur votre service « " + nom + " » pour le trajet " + depart + " → " + arrivee +
             ", ce client veut envoyer : " + demande + "." + poids;
     }
@@ -159,6 +162,15 @@
         serviceInteret = service || null;
         kilosInconnu = false;
         envoiEnCours = false;
+        uniteInteret = (service && service.transport === "bateau") ? "cbm" : "kg";
+        var libelleKilos = $("interet-kilos-label");
+        if (libelleKilos) {
+            libelleKilos.textContent = uniteInteret === "cbm"
+                ? "Environ combien de cbm ?"
+                : "Environ combien de kilos ?";
+        }
+        var champKilos = $("interet-kilos");
+        if (champKilos) champKilos.setAttribute("placeholder", uniteInteret === "cbm" ? "Ex. 2" : "Ex. 5");
         var form = $("interet-form");
         if (form) form.reset();
         majSaisPas();
@@ -188,7 +200,8 @@
             var brut = String(($("interet-kilos") && $("interet-kilos").value) || "").trim().replace(",", ".");
             var n = Number(brut);
             if (!brut || !Number.isFinite(n) || n <= 0) {
-                erreurInteret("Indiquez le nombre de kilos (ou cliquez sur « Je ne sais pas »).");
+                erreurInteret("Indiquez le nombre de " + (uniteInteret === "cbm" ? "cbm" : "kilos")
+                    + " (ou cliquez sur « Je ne sais pas »).");
                 return;
             }
             kilos = n;
@@ -201,7 +214,12 @@
             var cargo = String(new URLSearchParams(window.location.search).get("c") || "").trim();
             if (String(moi) === String(cargo)) throw new Error("C'est votre propre page.");
             var service = instantaneService(serviceInteret);
-            var texte = await texteRequeteReformule(serviceInteret, objet, kilos);
+            // La fonction de reformulation ne connait que « kilos » : pour un volume
+            // on le glisse dans le texte, et on ne lui envoie aucun poids.
+            var texteBrut = (uniteInteret === "cbm" && kilos)
+                ? objet + " (environ " + String(kilos).replace(".", ",") + " cbm)"
+                : objet;
+            var texte = await texteRequeteReformule(serviceInteret, texteBrut, uniteInteret === "cbm" ? null : kilos);
 
             var existants = await sb.from("chat_threads")
                 .select("id")
@@ -232,7 +250,9 @@
                 context: {
                     kind: "service",
                     service: service,
-                    kilos: kilos,
+                    kilos: uniteInteret === "cbm" ? null : kilos,
+                    unite: uniteInteret,
+                    volume_cbm: uniteInteret === "cbm" ? kilos : null,
                     kilos_inconnu: !!kilosInconnu,
                     texte_client: objet
                 }

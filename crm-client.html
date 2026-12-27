@@ -17,7 +17,7 @@
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="devise.js?v=3"></script>
     <script defer src="crm-carte.js?v=20261228b"></script>
-    <script defer src="crm-client.js?v=20261228d"></script>
+    <script defer src="crm-client.js?v=20261228e"></script>
 </head>
 
 <body class="crm-page crm-client-page">
@@ -49,7 +49,7 @@
             <form id="interet-form" novalidate>
                 <label for="interet-objet">Qu’est-ce que vous voulez envoyer ?</label>
                 <textarea id="interet-objet" rows="3" maxlength="500" placeholder="Ex. 2 téléphones et des vêtements"></textarea>
-                <label for="interet-kilos">Environ combien de kilos ?</label>
+                <label for="interet-kilos" id="interet-kilos-label">Environ combien de kilos ?</label>
                 <div class="interet-kilos-row">
                     <input id="interet-kilos" type="number" inputmode="decimal" min="0" step="any" placeholder="Ex. 5">
                     <button type="button" class="interet-sais-pas" id="interet-sais-pas" aria-pressed="false">Je ne sais pas</button>
