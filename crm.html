@@ -11,14 +11,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=20261224a">
-    <link rel="stylesheet" href="crm.css?v=20261228b">
+    <link rel="stylesheet" href="crm.css?v=20261228c">
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="supabase-init.js?v=2"></script>
     <script defer src="responsive.js"></script>
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="devise.js?v=3"></script>
     <script defer src="crm-carte.js?v=20261228b"></script>
-    <script defer src="crm.js?v=20261228c"></script>
+    <script defer src="crm-faq.js?v=20261228a"></script>
+    <script defer src="crm.js?v=20261228d"></script>
 </head>
 
 <body class="crm-page">
@@ -73,6 +74,14 @@
             </div>
             <div id="crm-empty" class="crm-empty">Aucun service pour le moment.</div>
             <div id="crm-services-list" class="crm-services-list" hidden></div>
+        </section>
+
+        <section class="crm-card" id="crm-faq-form-wrap">
+            <h2>FAQ clients</h2>
+            <p class="crm-hint">Répondez une fois : vos clients liront la réponse sur votre page, sans vous écrire.</p>
+            <div id="crm-faq-form" class="crm-faq-form"></div>
+            <button id="crm-faq-enregistrer" class="crm-primary" type="button">Enregistrer les réponses</button>
+            <p id="crm-faq-etat" class="crm-note" hidden></p>
         </section>
     </main>
 

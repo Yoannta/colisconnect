@@ -33,6 +33,7 @@
             if (!data || !data.cargo_id) { afficherErreur("Lien client introuvable."); return; }
 
             var nom = String(data.cargo_nom || "Cargo ColisConnect").trim() || "Cargo ColisConnect";
+            chargerFaq(cargo);
             var intro = $("crm-client-intro");
             if (intro) intro.textContent = "Services proposés par " + nom + ".";
             document.title = "Services de " + nom + " — ColisConnect";
@@ -266,6 +267,60 @@
             erreurInteret("Impossible d'envoyer votre requête pour le moment. Réessayez.");
             envoiEnCours = false;
             if (bouton) { bouton.disabled = false; bouton.textContent = "Envoyer ma requête"; }
+        }
+    }
+
+    // ── FAQ du cargo : questions du catalogue + reponses enregistrees (RPC
+    // publique, seulement les reponses non vides).
+    var reponsesFaq = {};
+
+    function rendreFaq(recherche) {
+        var liste = document.getElementById("crm-faq-liste");
+        var vide = document.getElementById("crm-faq-vide");
+        if (!liste || !window.CCFaq) return;
+        var dispo = window.CCFaq.repondues(reponsesFaq);
+        var filtrees = window.CCFaq.filtrer(dispo, reponsesFaq, recherche);
+        liste.textContent = "";
+        if (!filtrees.length) {
+            if (vide) vide.hidden = false;
+            return;
+        }
+        if (vide) vide.hidden = true;
+        filtrees.forEach(function (q) {
+            var ligne = document.createElement("details");
+            ligne.className = "crm-faq-item";
+            var titre = document.createElement("summary");
+            titre.textContent = q.question;
+            var reponse = document.createElement("p");
+            reponse.className = "crm-faq-reponse";
+            reponse.textContent = String(reponsesFaq[q.cle] || "").trim();
+            ligne.appendChild(titre);
+            ligne.appendChild(reponse);
+            liste.appendChild(ligne);
+        });
+    }
+
+    async function chargerFaq(cargo) {
+        var carte = document.getElementById("crm-client-faq");
+        var sb = $sb();
+        if (!carte || !sb || !window.CCFaq) return;
+        try {
+            var rep = await sb.rpc("cc_crm_faq_public", { p_cargo: cargo });
+            if (rep.error) throw rep.error;
+            var lignes = Array.isArray(rep.data) ? rep.data : (rep.data || []);
+            reponsesFaq = {};
+            lignes.forEach(function (l) {
+                if (l && l.cle) reponsesFaq[l.cle] = String(l.reponse || "");
+            });
+            if (!window.CCFaq.repondues(reponsesFaq).length) return;   // rien de repondu : carte cachee
+            carte.hidden = false;
+            rendreFaq("");
+            var champ = document.getElementById("crm-faq-recherche");
+            if (champ) {
+                champ.addEventListener("input", function () { rendreFaq(champ.value); });
+            }
+        } catch (e) {
+            console.warn("[CRM client] FAQ indisponible :", e);
         }
     }
 
