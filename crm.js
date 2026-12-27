@@ -216,7 +216,11 @@
         return Number.isFinite(n) ? n : null;
     }
 
-    /* ---------- Date du prochain depart (champ optionnel du service) ---------- */
+    /* ---------- Date du prochain depart : UN bouton sur la page CRM, UNE date
+       pour TOUTES les cartes de services du cargo (memes date sur tous les
+       services, pas dans le formulaire d'un service). ---------- */
+    var dateProchainDepart = "";
+
     function dateIsoValide(valeur) {
         var brut = String(valeur == null ? "" : valeur).trim().slice(0, 10);
         return /^\d{4}-\d{2}-\d{2}$/.test(brut) ? brut : "";
@@ -230,8 +234,8 @@
         return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
     }
 
-    // Le bouton affiche la date choisie (ou son libelle par defaut), comme le
-    // declencheur des types de colis refuses qui resume la selection.
+    // Le bouton de la page affiche la date choisie (ou son libelle par defaut),
+    // comme le declencheur des types de colis refuses qui resume la selection.
     function majDateProchainDepart() {
         var input = $("crm-date");
         var texte = $("crm-date-texte");
@@ -245,6 +249,41 @@
             texte.textContent = "Date du prochain départ";
             bouton?.classList.remove("actif");
         }
+    }
+
+    // La date vit sur les services (colonne existante crm_services.prochain_depart)
+    // mais TOUJOURS la meme pour tout le cargo : elle est lue depuis les services
+    // charges et reecrite sur TOUS les services du cargo au changement.
+    function majDateDepuisServices(liste) {
+        dateProchainDepart = "";
+        var rows = Array.isArray(liste) ? liste : [];
+        for (var i = 0; i < rows.length; i++) {
+            var iso = dateIsoValide(rows[i] && rows[i].prochain_depart);
+            if (iso) { dateProchainDepart = iso; break; }
+        }
+        var input = $("crm-date");
+        if (input) input.value = dateProchainDepart;
+        majDateProchainDepart();
+    }
+
+    // Enregistre la date sur TOUS les services du cargo puis redessine TOUTES
+    // les cartes avec cette date (pastille + decompte) ; une date passee
+    // disparait d'elle-meme des cartes.
+    async function enregistrerDateProchainDepart() {
+        if (!utilisateur || !window.ccSupabase) return;
+        var iso = dateIsoValide($("crm-date") && $("crm-date").value) || null;
+        try {
+            var rep = await window.ccSupabase
+                .from("crm_services")
+                .update({ prochain_depart: iso })
+                .eq("cargo_id", utilisateur.id)
+                .select("id");
+            if (rep.error) throw rep.error;
+            dateProchainDepart = iso || "";
+        } catch (e) {
+            console.error("[CRM] enregistrement de la date du prochain depart impossible :", e);
+        }
+        await chargerServices();
     }
 
     function afficherErreur(message) {
@@ -821,7 +860,6 @@
         rendreEscales();
         rendreApercu();
         majPrix();
-        majDateProchainDepart();
     }
 
     function fermerFormulaire() {
@@ -1000,9 +1038,13 @@
         }
         vide.hidden = true;
         wrap.hidden = false;
+        // La date du prochain depart est UNIQUE pour le cargo : on l'applique
+        // a toutes les cartes (meme date partout), sans lire une date par service.
+        var dateCarte = dateProchainDepart || null;
         liste.forEach(function (s) {
             if (!window.CCCRarte) return;
-            wrap.appendChild(window.CCCRarte.creer(s, {
+            var serviceCarte = Object.assign({}, s, { prochain_depart: dateCarte });
+            wrap.appendChild(window.CCCRarte.creer(serviceCarte, {
                 actions: true,
                 onEdit: modifierService,
                 onDelete: demanderSuppression
@@ -1019,6 +1061,7 @@
                 .eq("cargo_id", utilisateur.id)
                 .order("created_at", { ascending: true });
             if (rep.error) throw rep.error;
+            majDateDepuisServices(rep.data || []);
             rendreServices(rep.data || []);
         } catch (e) {
             console.error("[CRM] chargement des services impossible :", e);
@@ -1039,8 +1082,6 @@
         var radio = document.querySelector('input[name="crm-transport"][value="' + transport + '"]');
         if (radio) radio.checked = true;
         $("crm-duree").value = service.duree_jours != null ? service.duree_jours : "";
-        $("crm-date").value = dateIsoValide(service.prochain_depart);
-        majDateProchainDepart();
         $("crm-depart").value = service.depart_pays || "";
         $("crm-arrivee").value = service.arrivee_pays || "";
         $("crm-prix").value = service.prix != null ? service.prix : "";
@@ -1142,7 +1183,9 @@
             unite_prix: etat.transport === "avion" ? "kilo" : "CBM",
             colis_refuses: refuses.slice(),
             special_prices: specialPrices,
-            prochain_depart: dateIsoValide($("crm-date") && $("crm-date").value) || null
+            // Date unique du cargo (bouton de la page CRM) : un nouveau service
+            // ou un service modifie garde la meme date que toutes les cartes.
+            prochain_depart: dateProchainDepart || null
         };
         try {
             var rep;
@@ -1288,6 +1331,7 @@
         $("crm-date")?.addEventListener("change", function () {
             $("crm-date-btn")?.setAttribute("aria-expanded", "false");
             majDateProchainDepart();
+            enregistrerDateProchainDepart();
         });
         $("crm-date")?.addEventListener("cancel", function () {
             $("crm-date-btn")?.setAttribute("aria-expanded", "false");

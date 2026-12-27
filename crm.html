@@ -18,7 +18,7 @@
     <script defer src="standalone-common.js?v=20261217a"></script>
     <script defer src="devise.js?v=3"></script>
     <script defer src="crm-carte.js?v=20261228b"></script>
-    <script defer src="crm.js?v=20261228b"></script>
+    <script defer src="crm.js?v=20261228c"></script>
 </head>
 
 <body class="crm-page">
@@ -55,6 +55,22 @@
         <section class="crm-card">
             <h2>Mes services</h2>
             <button id="crm-ouvrir" class="crm-primary" type="button"><svg aria-hidden="true"><use href="#crm-i-plus"/></svg>Ajouter un service</button>
+            <!-- Date du prochain depart : bouton SPECIAL de la page (hors formulaire).
+                 UNE date pour TOUTES les cartes de services du cargo ; la pastille et
+                 le decompte apparaissent sur chaque carte, et disparaissent partout
+                 quand la date est expiree. -->
+            <div class="crm-date-wrap crm-date-page" style="margin-top: 8px;">
+                <button type="button" id="crm-date-btn" class="crm-ref-trigger crm-date-trigger" aria-haspopup="dialog" aria-expanded="false">
+                    <span id="crm-date-texte">Date du prochain départ</span>
+                    <span class="refused-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="18" rx="2"/>
+                            <path d="M16 2v4M8 2v4M3 10h18"/>
+                        </svg>
+                    </span>
+                </button>
+                <input type="date" id="crm-date" class="crm-date-input" tabindex="-1" aria-label="Date du prochain départ">
+            </div>
             <div id="crm-empty" class="crm-empty">Aucun service pour le moment.</div>
             <div id="crm-services-list" class="crm-services-list" hidden></div>
         </section>
@@ -103,23 +119,6 @@
                 <div>
                     <label class="crm-lab" for="crm-duree">Durée du voyage (en jour)</label>
                     <div class="crm-inp"><input id="crm-duree" type="number" inputmode="numeric" min="0" placeholder="Ex. 5"><span class="crm-sfx">jours</span></div>
-                </div>
-
-                <!-- Date du prochain depart (optionnel) : bouton declencheur +
-                     input date natif invisible superpose (showPicker s'ancre dessus).
-                     La date choisie est enregistree avec le service et donne la
-                     pastille « Prochain depart » + decompte sur la carte. -->
-                <div class="crm-date-wrap">
-                    <button type="button" id="crm-date-btn" class="crm-ref-trigger crm-date-trigger" aria-haspopup="dialog" aria-expanded="false">
-                        <span id="crm-date-texte">Date du prochain départ</span>
-                        <span class="refused-chevron" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="4" width="18" height="18" rx="2"/>
-                                <path d="M16 2v4M8 2v4M3 10h18"/>
-                            </svg>
-                        </span>
-                    </button>
-                    <input type="date" id="crm-date" class="crm-date-input" tabindex="-1" aria-label="Date du prochain départ">
                 </div>
 
                 <div>
